@@ -250,6 +250,34 @@ docker compose -f docker-compose.prod.yml ps
 
 ---
 
+## 🟡 PENDENTES — HARNESS DE QUALIDADE (achados na suite completa, 05/12/2026)
+
+Rodar as 27 conversas (e nao so os cenarios sob teste) revelou tres problemas no
+harness. Nenhum e do produto; todos tornam o relatorio menos confiavel.
+
+| # | Item | Sintoma | Esforco |
+|---|------|---------|---------|
+| H1 | **Judge devolve JSON invalido em conversas longas** | `onboarding` (24 turnos) reprovou com "resposta do judge nao e JSON valido". O transcript grande + raciocinio do modelo estoura o `max_tokens` e trunca o JSON | 2 h |
+| H2 | **Sessao `test-e2e` vaza entre cenarios** | `material_flow` recebeu "conexao WhatsApp nao esta ativa" e respondeu com dados de outro cenario: `findByInstance` usa `LIMIT 1` sem `ORDER BY` e varios cenarios reutilizam o mesmo nome de instancia | 3 h |
+| H3 | **Cenarios sem sessao criada** | alguns setups (ex.: `material_flow`) nao chamam `createWhatsappSession`, entao o caminho do cliente nem executa | 2 h |
+
+### Corrigidos nesta rodada
+
+| Item | Correcao |
+|------|----------|
+| Falso positivo de placeholder (2 de 11 cenarios) | pre-filtro agora exige a forma entre colchetes ou o rotulo usado como VALOR |
+| Colisao de telefone nos fixtures | prefixo `55859x`, fora da faixa `5548999<idx>` das personas |
+| `cleanupPhone` violava `leads_user_id_fkey` | limpa colaboradores antes do dono, com as dependencias na ordem das FKs |
+
+### Achados de PRODUTO (nao de infra)
+
+| # | Cenario | O que a Cleo fez |
+|---|---------|------------------|
+| P1 | `invite_flow` | Dono pediu verificacao do numero e recebeu **lista de clientes novos**. O convite FOI criado (conferido no banco) — o problema e a resposta, nao a acao |
+| P2 | `prospection_response` | Pedido explicito de **preco** respondido so com link; e um **menu generico de comandos** no meio da conversa |
+
+---
+
 ## 🟡 PENDENTES — MELHORIAS PÓS-LANÇAMENTO
 
 ### 53. Lacunas do lado do CLIENTE (P1 — validar antes de abrir o beta)

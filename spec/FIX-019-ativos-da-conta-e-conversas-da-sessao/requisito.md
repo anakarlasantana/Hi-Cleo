@@ -94,3 +94,28 @@ mesma pergunta recebia resposta generica.
    colaborador (Solo nao paga).
 
 Sem rodar o cenario, a metade 2 nao apareceria.
+
+## Deploy em producao (05/12/2026)
+
+Backend reconstruido e no ar: `/health` 200, `database ok`, `redis ok`, paginas 200.
+
+```
+dist: contaDe x3 | getBusiness(contaId) | nomeDoDono x3 | adapter deepseek-flash x2
+ai:   gemini configured | groq configured (chave invalida) | deepseek absent
+```
+
+**Inerte hoje, como previsto.** A conta em producao tem 2 usuarios, ambos Solo,
+`owner_user_id` nulo e 0 colaboradores:
+
+```
+name      | plan | conta_e_o_proprio_id | colaboradores
+          | solo | t                    | 0
+Seu Nome  | solo | t                    | 0
+```
+
+Ou seja `contaDe(user) === user.id` — o comportamento atual nao muda. O fix passa
+a valer no dia em que o primeiro atendente for convidado, que e exatamente o
+objetivo.
+
+O adapter DeepSeek tambem fica inerte: sem `DEEPSEEK_API_KEY` no `.env` de
+producao, o provider nem entra na cadeia.
