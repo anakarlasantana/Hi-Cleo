@@ -9,7 +9,7 @@ import { CheckoutHeader } from "./checkout-header"
 import { CheckoutSummary } from "./checkout-summary"
 import { PaymentForm } from "./payment-form"
 import { PixModal } from "./pix-modal"
-import { generateCardToken } from "@/lib/mercadopago"
+import { generateCardToken, ensureDeviceIdScript } from "@/lib/mercadopago"
 import { formatCentsToBRL } from "@/lib/formatters"
 import { ApiError } from "@/lib/api-client"
 import { toast } from "@/hooks/use-toast"
@@ -43,6 +43,10 @@ export function CheckoutContent() {
 
   // Buscar planos da API
   useEffect(() => {
+    // Carrega o script de Device ID do MP assim que o checkout monta: o cartão
+    // depende dele (o PIX não). Fazer cedo evita esperar no clique de pagar.
+    ensureDeviceIdScript()
+
     fetchAvailablePlans()
       .then((plansMap) => {
         setPlans(plansMap)

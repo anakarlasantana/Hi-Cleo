@@ -11,7 +11,7 @@ export class MercadoPagoAdapter implements MercadoPagoPort {
   }
 
   async createOrder(params: CreateOrderParams): Promise<OrderResult> {
-    const { amount, paymentMethod, payerEmail, payerFirstName, payerIdentification, externalReference, idempotencyKey, description } = params;
+    const { amount, paymentMethod, payerEmail, payerFirstName, payerIdentification, externalReference, idempotencyKey, description, deviceId } = params;
 
     const payer: Record<string, unknown> = { email: payerEmail };
     if (payerFirstName) {
@@ -34,9 +34,24 @@ export class MercadoPagoAdapter implements MercadoPagoPort {
     };
 
     console.log('[MercadoPago] createOrder body:', JSON.stringify(body, null, 2));
+    if (deviceId) {
+      console.log('[MercadoPago] X-meli-session-id presente:', deviceId.slice(0, 8) + '...');
+    } else {
+      console.warn('[MercadoPago] ⚠️ SEM X-meli-session-id — cartão tende a falhar com processing_error');
+    }
+
+    // O antifraude do MP precisa do Device ID no header. Sem ele o PIX passa
+    // (transferência bancária) mas o CARTÃO falha com `processing_error`.
+    const customHeaders: Record<string, string> = {};
+    if (deviceId) {
+      customHeaders['X-meli-session-id'] = deviceId;
+    }
 
     try {
-      const res = await this.orderApi.create({ body, requestOptions: { idempotencyKey } } as any);
+      const res = await this.orderApi.create({
+        body,
+        requestOptions: { idempotencyKey, ...(deviceId ? { customHeaders } : {}) },
+      } as any);
       const payment = (res as any).transactions?.payments?.[0];
 
       return {

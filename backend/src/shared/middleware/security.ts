@@ -25,7 +25,9 @@ export function buildCorsOptions() {
       ? true
       : origins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    // X-Meli-Session-Id: Device ID do Mercado Pago. Sem ele no allowedHeaders o
+    // preflight bloqueia a cobrança de cartão no navegador (o PIX não usa o header).
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Meli-Session-Id'],
     credentials: true,
   };
 }

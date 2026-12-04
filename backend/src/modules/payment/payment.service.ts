@@ -16,6 +16,8 @@ interface CreatePaymentParams {
   cardBrand?: string;
   installments?: number;
   cpf?: string;
+  /** Device ID do navegador — obrigatório para cartão (ver payment.port.ts). */
+  deviceId?: string;
 }
 
 // Ports injetados via container (não no constructor para manter simples)
@@ -41,7 +43,7 @@ export class PaymentService {
   }
 
   async createPayment(params: CreatePaymentParams) {
-    const { planName, billingPeriod, email, name, method, cardToken, cardBrand, installments = 1, cpf } = params;
+    const { planName, billingPeriod, email, name, method, cardToken, cardBrand, installments = 1, cpf, deviceId } = params;
 
     const plan = await this.planRepo.getPlanLimit(planName);
     if (!plan) throw new Error(`Plano "${planName}" não encontrado`);
@@ -69,6 +71,7 @@ export class PaymentService {
       payerIdentification: cpf ? { type: 'CPF', number: cpf } : undefined,
       externalReference,
       idempotencyKey: randomUUID(),
+      deviceId,
     });
 
     const record = await this.repo.create({

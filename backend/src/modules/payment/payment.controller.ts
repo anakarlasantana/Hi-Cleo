@@ -51,17 +51,81 @@ paymentRouter.post('/', async (req: Request, res: Response) => {
       return;
     }
 
+    // Device ID vem do navegador (header próprio). O antifraude do MP exige
+    // este valor para cobrar cartão — sem ele o cartão falha com
+    // `processing_error` enquanto o PIX continua funcionando.
+    const deviceId = (req.headers['x-meli-session-id'] as string | undefined)?.trim() || undefined;
+    if (method === 'credit_card' && !deviceId) {
+      container.logger.warn({ email }, 'cartão sem X-meli-session-id — alto risco de processing_error');
+    }
+
     const result = await container.paymentService.createPayment({
-      planName: planName as PlanName, billingPeriod, email, name, method, cardToken, cardBrand, installments, cpf,
+      planName: planName as PlanName, billingPeriod, email, name, method, cardToken, cardBrand, installments, cpf, deviceId,
     });
 
     res.status(201).json(result);
   } catch (error: any) {
-    console.error('[Payment] Erro detalhado:', JSON.stringify(error?.response?.data || error?.cause || error?.message || error));
+    const mpError = error?.response?.data || error?.cause || error;
+    console.error('[Payment] Erro detalhado:', JSON.stringify(mpError));
     container.logger.error({ err: error }, 'Erro ao criar pagamento');
-    res.status(500).json({ error: 'Erro ao processar pagamento. Tente novamente.' });
+
+    const { status, message } = traduzirErroMercadoPago(mpError);
+    res.status(status).json({ error: message });
   }
 });
+
+/**
+ * Traduz o erro do Mercado Pago em HTTP + mensagem acionável.
+ *
+ * POR QUE existe: até 02/12 todo erro do MP virava `500 "Erro ao processar.
+ * Tente novamente"`. Mas cartão recusado é uma RESPOSTA VÁLIDA do MP, não falha
+ * nossa — e "tente novamente" faz o cliente retentar com o mesmo cartão que não
+ * vai passar. Cada motivo tem uma ação diferente para o cliente tomar.
+ */
+function traduzirErroMercadoPago(mpError: any): { status: number; message: string } {
+  const raw = JSON.stringify(mpError || '');
+  const cause = Array.isArray(mpError?.errors) ? mpError.errors[0] : mpError;
+  const code = String(cause?.code || cause?.status || '');
+
+  // Cartão recusado pelo emissor / análise de risco
+  if (/processing_error|rejected_by_issuer|card_disabled|insufficient_amount|high_risk/i.test(raw)) {
+    return {
+      status: 400,
+      message: 'Pagamento recusado pelo banco. Verifique o limite e os dados do cartão, ou use outro cartão / PIX.',
+    };
+  }
+  // BIN inexistente na conta (ex.: cartão de teste em produção)
+  if (/bin_not_found|10105/i.test(raw)) {
+    return { status: 400, message: 'Cartão não aceito. Verifique o número ou use outro cartão / PIX.' };
+  }
+  // Token de cartão inválido/expirado (o MP só aceita uma vez)
+  if (/invalid_card_token|invalid_token/i.test(raw)) {
+    return { status: 400, message: 'Não foi possível validar o cartão. Recarregue a página e tente novamente.' };
+  }
+  // Dados do cartão
+  if (/bad_filled_card_data|invalid_transaction_amount/i.test(raw)) {
+    return { status: 400, message: 'Confira os dados do cartão: número, validade, CVV e nome do titular.' };
+  }
+  // Erro de validação do próprio payload (ex.: token curto/inválido, campo fora do formato)
+  if (/property_value|invalid value for property|validation_error/i.test(raw)) {
+    return {
+      status: 400,
+      message: 'Não foi possível validar os dados do cartão. Recarregue a página e tente novamente.',
+    };
+  }
+  // Conta do vendedor sem habilitação para cartão
+  if (/immediate_payment|address_pending|excludes_by_rule|10113/i.test(raw)) {
+    return {
+      status: 400,
+      message: 'Pagamento com cartão indisponível no momento. Use PIX para concluir sua assinatura.',
+    };
+  }
+  // Erro do nosso lado (banco, código) ou indisponibilidade
+  if (code === '500' || code === '503' || /ECONN|timeout/i.test(raw)) {
+    return { status: 502, message: 'O meio de pagamento está indisponível. Tente novamente em instantes ou use PIX.' };
+  }
+  return { status: 500, message: 'Erro ao processar o pagamento. Já fomos notificados — tente novamente em instantes.' };
+}
 
 // GET /payments/price — calcula preço sem criar pagamento (busca do banco)
 paymentRouter.get('/price', async (req: Request, res: Response) => {

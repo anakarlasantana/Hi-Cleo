@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api-client"
+import { waitForDeviceId } from "@/lib/mercadopago"
 
 export interface CreatePixPaymentParams {
   planName: string
@@ -52,8 +53,13 @@ export async function createPixPayment(params: CreatePixPaymentParams): Promise<
 }
 
 export async function createCardPayment(params: CreateCardPaymentParams): Promise<CardPaymentResponse> {
+  // Device ID é exigido pelo antifraude do MP para cobrar cartão. Sem ele o
+  // pagamento falha com `processing_error` (PIX não é afetado). Ver lib/mercadopago.ts.
+  const deviceId = await waitForDeviceId()
+
   return apiRequest<CardPaymentResponse>("/api/payments", {
     method: "POST",
+    headers: deviceId ? { "X-Meli-Session-Id": deviceId } : undefined,
     body: { ...params, method: "credit_card" },
   })
 }

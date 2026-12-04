@@ -40,6 +40,21 @@ export interface CreateOrderParams {
   externalReference: string;
   idempotencyKey: string;
   description?: string;
+  /**
+   * Device ID (fingerprint do dispositivo) — header `X-meli-session-id`.
+   *
+   * POR QUE é obrigatório para cartão: o antifraude do Mercado Pago avalia o
+   * dispositivo que originou a cobrança. Sem ele, PIX passa (é transferência
+   * bancária, não passa por análise de risco) mas CARTÃO falha com
+   * `processing_error` — que não aparece na tabela de recusas de cartão
+   * (bad_filled_card_data, high_risk, rejected_by_issuer...) porque não é
+   * recusa do emissor: é falha na avaliação antifraude.
+   *
+   * Doc oficial: "confirm that the Device ID is present in the request sent to
+   * the API, not only that the SDK or security script is installed. An installed
+   * frontend SDK is not evidence that the backend forwarded the Device ID."
+   */
+  deviceId?: string;
 }
 
 export interface OrderResult {
