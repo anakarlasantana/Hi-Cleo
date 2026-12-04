@@ -97,6 +97,46 @@ O **nome do titular** controla o resultado do pagamento no sandbox:
 
 ---
 
+## Contas de Teste desta aplicação (02/12/2026)
+
+Credenciais reais do sandbox, para não precisar recriar a cada teste.
+
+| Papel | User ID | E-mail | Usuário | Senha | Código |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Seller** (vendedor) | `3463971029` | `test_user_7565937596667935073@testuser.com` | `TESTUSER7565937596667935073` | `tAlWbtBuy7` | `971029` |
+| **Buyer** (comprador) | `3463971031` | `test_user_783861631073709485@testuser.com` | `TESTUSER783861631073709485` | `PGgOpmIx0L` | `971031` |
+| **Comprador 2** | `3496607161` | `test_user_6337995954955069938@testuser.com` | `TESTUSER6337995954955069938` | `mA6Acq6w7D` | `607161` |
+
+- **Aplicação:** `1525053487579971`
+- **Seller User ID:** `3463971029`
+
+### ⚠️ Regra que causou o BUG-001
+
+O cartão de teste **só existe no sandbox**. Rodar `5480 8328 0103 3311` ou
+`5031 4332 1540 6351` com a credencial de **produção** (`APP_USR-...` da conta real) devolve
+**422 `unprocessable_content`** — o MP não reconhece o BIN em produção.
+
+**Para testar cartão é obrigatório:**
+1. `MERCADO_PAGO_ACCESS_TOKEN` = token de **teste** das contas acima
+2. `NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY` = public key de **teste**
+3. E-mail do comprador terminando em `@testuser.com`
+4. Titular do cartão = `APRO` (aprovado) / `OTHE` (recusado) — ver tabela de cenários
+
+> **PIX é diferente:** funciona com credencial de produção (foi o que validamos em 02/12).
+
+### Cartão que a documentação do MP lista (usar estes, não o de outros tutoriais)
+
+| Bandeira | Número | CVV | Validade |
+| :--- | :--- | :--- | :--- |
+| **Mastercard** | `5480 8328 0103 3311` | `123` | `11/30` |
+| Visa | `4235 6477 2802 5682` | `123` | `11/30` |
+| Amex | `3753 651535 56885` | `1234` | `11/30` |
+
+> O cartão `5031 4332 1540 6351` usado no teste de 02/12 **não consta** desta lista — pode ser de
+> outra documentação/região. Preferir os números acima.
+
+---
+
 ## Referência
 
 - Documentação oficial: https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/resources/test-cards

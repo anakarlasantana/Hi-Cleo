@@ -1,0 +1,79 @@
+# Specs — Hi Cleo
+
+Este diretório guarda as specs de **implantação e configuração** do Hi Cleo em produção. Elas são
+separadas das features de produto de propósito: `DEPLOY-NNN` é sobre **fazer o sistema existente
+rodar de verdade** (infra, domínio, segredos, integrações externas), não sobre construir
+comportamento novo.
+
+> **Convenção:** `DEPLOY-NNN-<slug>/` com `requisito.md` (frontmatter + História + Regras +
+> Critérios de aceite verificáveis + Não-objetivos), `desenho.md` (topologia, contratos, decisões e
+> os *por quês*, riscos) e `tarefas.md` (T-n com escopo, fronteira, CA coberto e wave).
+>
+> O repo irmão `affiliate-automation` usa `FEAT-NNN` para features. A coabitação dos dois na mesma
+> VPS está lá em `FEAT-028`.
+
+## Onde o Hi Cleo está hoje (02/12/2026)
+
+| Item | Estado |
+| :--- | :--- |
+| Produção | ❌ **não está no ar** |
+| `.env` | ⚠️ em modo dev (`NODE_ENV=develop`, `CORS_ORIGIN=localhost`, `WEBHOOK_URL=host.docker.internal`) |
+| Docker na VPS | ❌ `inactive` |
+| DNS `hicleo.com.br` | ⚠️ registrado no Registro.br (NS `a.auto.dns.br`), **sem registro A** |
+| `NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY` | ❌ vazio (cartão não tokeniza) |
+| `REDIS_PASSWORD` | ❌ vazio |
+| Compose de produção | ⚠️ publica `nginx` em `80:80/443:443` — colide com o Caddy do Affiliate |
+
+## VPS alvo
+
+```
+Oracle VM.Standard.A1.Flex · sa-saopaulo-1 (arm64)
+2 OCPU · 12 GB RAM · 48 GB disco (32 GB livres)
+Caddy 2.6.2 no host (:80/:443) · Affiliate em systemd (:3000)
+```
+
+## As specs, em ordem de dependência
+
+| # | Spec | Resolve | Depende de |
+| :-- | :--- | :--- | :--- |
+| 1 | [DEPLOY-001](DEPLOY-001-infraestrutura-base-docker-e-rede/requisito.md) — Infraestrutura base, Docker e rede | Docker inexistente; `nginx` ocupando 80/443 | — |
+| 2 | [DEPLOY-002](DEPLOY-002-isolamento-de-memoria-e-limites/requisito.md) — Isolamento de memória e limites | `app-db` 256 MB; pico de build 3,6 GB | 001 |
+| 3 | [DEPLOY-003](DEPLOY-003-dominio-tls-e-cloudflare/requisito.md) — Domínio, TLS e Cloudflare | `hicleo.com.br` sem registro A | 001 |
+| 4 | [DEPLOY-004](DEPLOY-004-variaveis-de-ambiente-de-producao/requisito.md) — Variáveis de ambiente | `.env` em modo dev | 002, 003 |
+| 5 | [DEPLOY-005](DEPLOY-005-integracoes-mercado-pago-e-whatsapp/requisito.md) — Mercado Pago e WhatsApp | Public key vazia; instância `secretary` | 004 |
+| 6 | [DEPLOY-006](DEPLOY-006-go-live-e-validacao-ponta-a-ponta/requisito.md) — Go-live e validação | Provar a jornada completa | 005 |
+| — | [DEPLOY-007](DEPLOY-007-conexao-da-secretary-sem-tunel-ssh/requisito.md) — Conexão da `secretary` via admin | **backlog** — melhoria operacional, não bloqueia o go-live | 006 |
+| — | [DEPLOY-008](DEPLOY-008-ambiente-de-teste-mercado-pago/requisito.md) — Ambiente de teste do Mercado Pago | **em-revisao** — cartão de teste exige sandbox (`bin_not_found`) | 005 |
+
+> **Foco atual: colocar o fluxo completo em produção.** DEPLOY-001 a 006 são o caminho crítico.
+> DEPLOY-007 está em **backlog** — o túnel SSH do DEPLOY-005 resolve a conexão da Cleo hoje.
+> DEPLOY-008 resolve o **BUG-001**: cartão de teste contra credencial de produção dá
+> `bin_not_found` (ver `docs/tecnico/bugs-producao.md`).
+
+## Arquitetura alvo (resumo)
+
+```
+Cloudflare (proxy ON) ── SSL, cache, DDoS
+   │
+   ▼
+Caddy :443 (host)
+   ├── hicleo.com.br
+   │     ├── /api/*       → 127.0.0.1:3101  (backend)
+   │     ├── /webhooks/*  → 127.0.0.1:3101  (backend)
+   │     └── /*           → 127.0.0.1:3100  (frontend)
+   ├── www.hicleo.com.br  → 301 → apex
+   └── 147-15-55-124.sslip.io → 127.0.0.1:3000  (Affiliate, DNS Only)
+```
+
+**API no apex** (`hicleo.com.br/api/*`): mesma origem, sem CORS, um certificado.
+
+## Regras transversais (valem em todas as specs)
+
+1. **`WEBHOOK_URL` é interno.** `validateInternalOrigin` (`backend/src/shared/middleware/security.ts:63-77`)
+   responde **403** para origem fora de `172.*/10.*/192.168.*/127.0.0.1`. Expor
+   `/webhooks/evolution` pelo Cloudflare derruba a Cleo.
+2. **`NEXT_PUBLIC_API_URL` sem `/api`.** Os `services/` já prefixam (`apiRequest("/api/payments")`);
+   colocar `/api` gera `/api/api/...` → 404.
+3. **Nenhum container publica 80/443.** O Caddy é a única entrada.
+4. **`NEXT_PUBLIC_*` exige rebuild.** Trocar domínio depois = `docker compose build frontend`.
+5. **O Affiliate tem prioridade.** `OOMScoreAdjust=-900` (ver FEAT-028 no repo irmão).

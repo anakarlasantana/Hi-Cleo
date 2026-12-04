@@ -1,0 +1,130 @@
+#
+# POR QUÊ existe: a Meta só baixa imagem/vídeo por HTTPS. Antes disso o projeto
+# só fazia saída (WhatsApp) e um túnel efêmero servia de ponte — que mudava de URL
+# e derrubava a publicação (erro 9004) e a bio. Aqui o próprio servidor expõe.
+#
+# Uso no servidor:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo sed -i "s/147-15-55-124.sslip.io/147-15-55-124.sslip.io/" /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# O app escuta em 127.0.0.1:3000 (fechado para o mundo); só 80/443 são públicos.
+#
+# ---------------------------------------------------------------------------
+# DOIS SITES NESTE CADDY (specs FEAT-028 / DEPLOY-003):
+#   • Affiliate Automation  -> 147-15-55-124.sslip.io  -> 127.0.0.1:3000
+#       NÃO ALTERAR. O /go (link da bio) e a mídia que a Meta baixa dependem
+#       deste bloco. O DNS dele deve ficar em "DNS Only" no Cloudflare.
+#   • Hi Cleo               -> hicleo.com.br            -> 3101 (API) / 3100 (site)
+#       O nginx foi removido do compose; o Caddy é o único terminador TLS.
+# ---------------------------------------------------------------------------
+
+147-15-55-124.sslip.io {
+	encode zstd gzip
+
+	# Todo o resto do site é o servidor do app: /go/<chave>, /midia/<arquivo>,
+	# /health e /webhooks/instagram. O que não existe já responde 404 lá.
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	# Log separado facilita ver o que a Meta pediu (e o que falhou).
+	log {
+		output file /var/log/caddy/affiliate-automation.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+		format console
+	}
+
+	header {
+		# A mídia é imutável (nome = hash do conteúdo).
+		@midia path /midia/*
+		header @midia Cache-Control "public, max-age=31536000, immutable"
+		-Server
+	}
+}
+
+# ===========================================================================
+# Hi Cleo — API e webhooks no apex, site no apex
+# ===========================================================================
+hicleo.com.br {
+	encode zstd gzip
+
+	# /api/* e /webhooks/* vão para o backend (3101).
+	# Por que não cachear: o polling de /api/payments/:id/status entregaria
+	# estado velho e o cliente veria "pendente" depois de pagar.
+	# Por que flush_interval -1: o SSE do QR Code (/api/**/qrcode/status) não
+	# pode ser bufferizado — sem isso a tela de conexão fica em branco.
+	@api path /api/* /webhooks/*
+	handle @api {
+		reverse_proxy 127.0.0.1:3101 {
+			header_up X-Forwarded-For {remote_host}
+			flush_interval -1
+		}
+		header Cache-Control "no-store"
+	}
+
+	# Todo o resto é o Next.js (3100).
+	handle {
+		reverse_proxy 127.0.0.1:3100 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/hicleo.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+		format console
+	}
+}
+
+# ===========================================================================
+# Hi Cleo — FALLBACK antes do DNS propagar (DEPLOY-003 CA-7)
+# Permite validar o deploy hoje. Remover este bloco quando hicleo.com.br
+# estiver resolvendo.
+# ===========================================================================
+hicleo.147-15-55-124.sslip.io {
+	encode zstd gzip
+
+	@api path /api/* /webhooks/*
+	handle @api {
+		reverse_proxy 127.0.0.1:3101 {
+			header_up X-Forwarded-For {remote_host}
+			flush_interval -1
+		}
+		header Cache-Control "no-store"
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3100 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	log {
+		output file /var/log/caddy/hicleo-fallback.log {
+			roll_size 5MiB
+			roll_keep 2
+		}
+		format console
+	}
+}
+
+# ===========================================================================
+# www -> apex (301). Bloco separado: o `redir` tem que acontecer ANTES de
+# qualquer `handle`, senão o www serviria a página duplicada (ruim para SEO).
+# ===========================================================================
+www.hicleo.com.br {
+	redir https://hicleo.com.br{uri} permanent
+}
