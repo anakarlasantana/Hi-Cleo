@@ -84,8 +84,18 @@ await syncWebhook(messaging, log, instanceName, webhookUrl);   // idempotente
 
 O humano só precisa:
 
-1. Abrir `/conectar?code=<CODIGO>` (ou `/conectar/convite?token=<TOKEN>`) no computador.
+1. Abrir `/admin/conectar?token=<ADMIN_TOKEN>` no computador — **para a Cleo** (instância `secretary`).
 2. Escanear o QR com o **chip da Cleo** (WhatsApp → Dispositivos conectados).
+
+> **DEPLOY-007:** antes disto era preciso `ssh -L 8080:<ip-do-container>:8080` + login
+> no Evolution Manager, com a API Key copiada do `.env` do servidor. O IP do
+> container muda a cada recriação, então o túnel quebrava sozinho depois de todo
+> deploy. A rota `/admin/conectar` existe para substituir esse caminho — ver
+> `spec/DEPLOY-007` e o runbook `docs/tecnico/conectar-a-cleo.md`.
+
+Para um **usuário** (dono ou colaborador), o caminho continua sendo
+`/conectar?code=<CODIGO>` ou `/conectar/convite?token=<TOKEN>`, cada um na sua
+instância `user-<id>`.
 3. Ver a página mudar para o estado conectado (SSE em `/api/**/qrcode/status`).
 
 > O SSE depende de `flush_interval -1` no Caddy (DEPLOY-003 CA-3). Sem isso a tela fica em branco.

@@ -18,7 +18,7 @@
 - **T-6** -- escopo: log estruturado no webhook -- fronteira: produto -- cobre: CA-6, CA-7 -- wave: 2 ✅
   (`connection.update` loga `instance`/`state`/`number`; garante que o QR nunca entra em log)
 - **T-7** -- escopo: `spec/DEPLOY-005/desenho.md` -- fronteira: doc -- cobre: — -- wave: 4 ✅
-  (o runbook do túnel SSH passa a apontar esta spec como caminho preferido)
+  (DEPLOY-005 aponta para `/admin/conectar`; runbook criado em `docs/tecnico/conectar-a-cleo.md`)
 
 ## Checklist de execução
 
