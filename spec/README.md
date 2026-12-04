@@ -45,6 +45,21 @@ Caddy 2.6.2 no host (:80/:443) · Affiliate em systemd (:3000)
 | — | [DEPLOY-007](DEPLOY-007-conexao-da-secretary-sem-tunel-ssh/requisito.md) — Conexão da `secretary` via admin | **backlog** — melhoria operacional, não bloqueia o go-live | 006 |
 | — | [DEPLOY-008](DEPLOY-008-ambiente-de-teste-mercado-pago/requisito.md) — Ambiente de teste do Mercado Pago | **em-revisao** — cartão de teste exige sandbox (`bin_not_found`) | 005 |
 
+## Correções de bugs encontrados em teste real (FIX)
+
+Estas nasceram de um teste ponta a ponta em produção (04/12/2026: pagamento aprovado → ativação →
+onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `tarefas`.
+
+| Spec | Bug | Estado |
+| :--- | :--- | :--- |
+| [FIX-001](FIX-001-qr-code-apos-ativacao/requisito.md) | QR Code nunca era gerado — `user_id` chegava `undefined` (`as unknown as ActivationCode`) e `used` era rejeitado | **corrigido** · validado em produção |
+| [FIX-002](FIX-002-numero-e-link-de-conexao/requisito.md) | Número da Cleo hardcoded na tela e link `/conectar` sem `?code=` | **corrigido** · 13 testes |
+| [FIX-003](FIX-003-nome-do-dono-e-placeholders/requisito.md) | `"Seu Nome"` gravado como nome real; `pushName` do WhatsApp nunca chegava ao onboarding | **corrigido** · 27 testes |
+| [FIX-004](FIX-004-credencial-groq-invalida/requisito.md) | Fallback de IA com chave inválida e invisível até falhar | **corrigido** (health) · chave é ação do operador |
+
+> **Regra adotada:** bug encontrado em teste entra em `docs/tecnico/bugs-producao.md` no mesmo momento,
+> e a correção gera uma spec `FIX-NNN` + teste. Ver `bugs-producao.md`.
+
 > **Foco atual: colocar o fluxo completo em produção.** DEPLOY-001 a 006 são o caminho crítico.
 > DEPLOY-007 está em **backlog** — o túnel SSH do DEPLOY-005 resolve a conexão da Cleo hoje.
 > DEPLOY-008 resolve o **BUG-001**: cartão de teste contra credencial de produção dá
