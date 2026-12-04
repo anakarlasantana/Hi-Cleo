@@ -226,7 +226,7 @@ docker buildx build --platform linux/arm64 \
 
 > **Caminho rápido (recomendado):**
 > 1. `sudo bash scripts/oracle-bootstrap.sh` — iptables 80/443 (pegadinha do Oracle), Docker, swap, UFW/fail2ban
-> 2. `cp .env.production.example .env` e preencha (o arquivo é o contrato do servidor)
+> 2. `cp .env.example .env` e preencha (o arquivo é o contrato do servidor)
 > 3. certificado em `nginx/ssl/` (Cloudflare Origin ou Let's Encrypt)
 > 4. `bash scripts/deploy.sh` — pull + build + `up -d` + espera `/health` + prune (o serviço `migrate` roda sozinho)
 >

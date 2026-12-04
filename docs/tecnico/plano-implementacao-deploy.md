@@ -76,7 +76,7 @@ Este documento é o **checklist executável**. O guia operacional completo conti
 | **L4** | `location /api/` com buffering + `proxy_read_timeout 30s` | **QR Code congela** atrás do nginx (SSE) | 1 |
 | **L5** | Dev publica `5434/6379/8082/3000/3001` em `0.0.0.0` | Postgres/Redis expostos na rede local | 1 |
 | **L6** | Frontend `node:20-alpine` × backend `node:22-alpine` | Bases divergentes | 1 |
-| **L7** | Sem CI, sem `deploy.sh`, sem `.env.production.example` | Deploy manual e sujeito a erro | 2–3 |
+| **L7** | Sem CI, sem `deploy.sh`, sem `.env.example` | Deploy manual e sujeito a erro | 2–3 |
 | **L8** | `certbot_webroot` existe, mas não há serviço certbot | Renovação de TLS manual (ou depende de Cloudflare) | 1/2 |
 
 ### 3.2 Específicas do Oracle Free
@@ -139,7 +139,7 @@ Motivo: as migrations rodavam em `/docker-entrypoint-initdb.d`, que o Postgres *
 
 ### Fase 1a — 🏁 Crítico para o go-live (~30 min)
 
-- [x] `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_SITE_URL` explícitos no build de prod — `.env.production.example` + `deploy.sh` alerta se faltar
+- [x] `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_SITE_URL` explícitos no build de prod — `.env.example` + `deploy.sh` alerta se faltar
 - [x] nginx: `location /api/` com `proxy_buffering off`, `proxy_cache off`, `proxy_read_timeout 1h`, `X-Accel-Buffering: no` (SSE do QR)
 
 ### Fase 1b — 🧱 Qualidade (pós-go-live, ~30 min)
@@ -158,7 +158,7 @@ Motivo: as migrations rodavam em `/docker-entrypoint-initdb.d`, que o Postgres *
 - [x] `scripts/oracle-bootstrap.sh` — **iptables 80/443 (O1)** + Docker + compose plugin + swap 2 GB + UFW
 - [x] `scripts/deploy.sh` — `git pull` → `compose build` → `up -d` → espera `/health` → `image prune`
 - [ ] `scripts/backup-offsite.sh` — `pg_dump` + `tar evolution_data` → Object Storage (O4)
-- [x] `.env.production.example` versionado (contrato do servidor)
+- [x] `.env.example` versionado (contrato do servidor)
 - [ ] Doc: **Reserved Public IP (O2)**, Security List, “out of capacity”, restaurar backup
 
 **Aceite:** `deploy.sh` roda do zero em VM limpa · `backup-offsite.sh` gera arquivo **fora** da VM · restore testado.
@@ -185,7 +185,7 @@ Executar o [runbook](#5-runbook-oracle-cloud) depois de 0–3 concluídas.
       ↳ "Out of host capacity": tentar AD-1/2/3, ou 1 OCPU/6 GB primeiro
 4.  Reserved Public IP  → anotar o IP (O2)
 5.  SSH → bash scripts/oracle-bootstrap.sh   (iptables + docker + swap + ufw)  (O1)
-6.  git clone + criar .env.production (a partir do .env.production.example)
+6.  git clone + criar .env.production (a partir do .env.example)
 7.  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 8.  Cloudflare: A → IP reservado · Origin Cert em nginx/ssl
 9.  Abrir o painel → conectar WhatsApp (QR) → validar webhook (x-webhook-secret)

@@ -120,7 +120,7 @@ cat <<EOF
 
 Próximos passos:
   1. clone do repositório:   git clone <repo> ${DEPLOY_DIR}/app && cd ${DEPLOY_DIR}/app
-  2. variáveis de produção:  cp .env.production.example .env && \$EDITOR .env
+  2. variáveis de produção:  cp .env.example .env && \$EDITOR .env
                             (chmod 600 .env)
   3. certificado TLS:        coloque fullchain.pem + privkey.pem em nginx/ssl/
   4. subir:                  bash scripts/deploy.sh

@@ -1,48 +1,25 @@
 # ===========================================
-# Hi Cleo — Docker Compose (Produção — VPS Limpa)
+# Hi Cleo — Docker Compose (Produção — VPS Compartilhada)
 # ===========================================
-# Sobe TODOS os serviços: nginx, backend, frontend, Redis, Evolution API, Postgres.
-# Uso: docker compose -f docker-compose.prod.yml up -d --build
+# Sobe backend, frontend, Redis, Evolution API e Postgres.
+#
+# NÃO há nginx aqui: o Caddy roda no HOST (systemd) e é a única entrada
+# pública (80/443), servindo também o Affiliate. O Caddy alcança os containers
+# por loopback: frontend 127.0.0.1:3100 e backend 127.0.0.1:3101.
 #
 # Pré-requisitos:
-# - .env configurado com valores de produção (senhas fortes!)
-# - Certificados SSL em ./nginx/ssl/ (fullchain.pem + privkey.pem)
-# - chmod 600 .env (restringir leitura)
+# - .env configurado com valores de produção (chmod 600)
+# - Caddy no host com o bloco hicleo.com.br apontando para 3100/3101
+# - Build com NODE_OPTIONS="--max-old-space-size=3072"
 
 services:
-  # --- Reverse Proxy (único ponto de entrada) ---
-
-  nginx:
-    image: nginx:1.27-alpine
-    container_name: hicleo-nginx
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/ssl:/etc/nginx/ssl:ro
-      - certbot_webroot:/var/www/certbot:ro
-    depends_on:
-      backend:
-        condition: service_healthy
-      frontend:
-        condition: service_healthy
-    healthcheck:
-      # / redireciona 301 para HTTPS; o healthcheck precisa seguir e aceitar o
-      # certificado (self-signed em teste local, Cloudflare/LE em produção —
-      # validar o cert aqui não agrega, o monitor externo já faz isso).
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "--no-check-certificate", "https://127.0.0.1/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    networks:
-      - hicleo-network
-    restart: always
-    deploy:
-      resources:
-        limits:
-          cpus: "0.25"
-          memory: 64M
+  # --- Reverse Proxy ---
+  # O nginx foi REMOVIDO da produção (DEPLOY-001).
+  # Motivo: o Caddy roda no host (systemd) e já ocupa 80/443 servindo o Affiliate.
+  # Subir o nginx aqui colidiria com ele ("address already in use"). O Caddy
+  # alcança os containers por loopback (frontend 127.0.0.1:3100, backend 127.0.0.1:3101).
+  # O arquivo nginx/nginx.conf permanece no repo como referência de regras (SSE,
+  # rate limit) e para uso em dev.
 
   # --- Aplicação ---
 
@@ -78,9 +55,11 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: hicleo-backend
-    # Porta NÃO exposta ao host — só acessível via nginx na rede interna
-    expose:
-      - "3001"
+    # DEPLOY-001: o Caddy (host) precisa de porta publicada para alcançar o
+    # container. Loopback porque o Caddy está na mesma máquina — nada exposto
+    # ao mundo. 3101 não colide com o :3000 do Affiliate nem com 80/443.
+    ports:
+      - "127.0.0.1:3101:3001"
     env_file:
       - .env
     environment:
@@ -93,6 +72,8 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
       - EVOLUTION_API_URL=http://evolution-api:8080
       - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@app-db:5432/${DB_NAME}
+      # DEPLOY-002: teto de heap do runtime (Express + workers do BullMQ).
+      - NODE_OPTIONS=--max-old-space-size=448
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -127,14 +108,17 @@ services:
         - NEXT_PUBLIC_SECRETARY_PHONE=${NEXT_PUBLIC_SECRETARY_PHONE}
         - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
     container_name: hicleo-frontend
-    # O server.js do Next.js standalone faz bind em $HOSTNAME, que o Docker
-    # define como o ID do container. Sem isto o app só escuta no IP interno,
-    # o healthcheck (localhost) falha e o nginx nunca inicia (depends_on healthy).
+    # DEPLOY-001: porta publicada só em loopback (o Caddy, no host, alcança por
+    # 127.0.0.1:3100). Nunca 0.0.0.0 — o único entry público é o Caddy.
+    ports:
+      - "127.0.0.1:3100:3000"
     environment:
       - HOSTNAME=0.0.0.0
-    # Porta NÃO exposta ao host — só acessível via nginx na rede interna
-    expose:
-      - "3000"
+      # O server.js do Next standalone faz bind em $HOSTNAME (o ID do container):
+      # sem isto o app só escuta no IP interno e o healthcheck falha.
+      # DEPLOY-002: teto de heap do runtime (o build tem teto próprio).
+      - NODE_OPTIONS=--max-old-space-size=384
+    # Removido o `expose: 3000` — as `ports` acima já publicam em loopback.
     depends_on:
       backend:
         condition: service_healthy
@@ -151,7 +135,8 @@ services:
       resources:
         limits:
           cpus: "0.5"
-          memory: 256M
+          # DEPLOY-002: era 256M; o heap de 384 precisa de folga para RSS.
+          memory: 384M
 
   # --- Infraestrutura ---
 
@@ -212,7 +197,7 @@ services:
       resources:
         limits:
           cpus: "0.5"
-          memory: 256M
+          memory: 1G
 
   evolution-api:
     image: evoapicloud/evolution-api:v2.3.7
