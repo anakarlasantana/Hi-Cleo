@@ -6,6 +6,7 @@ import { db } from '../../shared/config/database.js';
 import { trialAttempts, businesses } from '../../shared/schema.js';
 import { CURRENT_TERMS_VERSION } from '../terms/constants.js';
 import { env } from '../../shared/config/env.js';
+import { deveSilenciarContato } from './loop-guard.js';
 import { transcribeAudio } from '../ai/nodes/transcribe-audio.js';
 import { interpretConfirmation } from '../ai/nodes/interpret-confirmation.js';
 import { generateClientReply, type BusinessContext } from '../ai/nodes/generate-client-reply.js';
@@ -601,6 +602,34 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   }
 
   await leadService.updateLastInteraction(lead.id);
+
+  // Guarda contra loop entre dois agentes (FIX-014).
+  //
+  // Em 05/12/2026 a Cleo respondeu "Nao entendi bem" 3x em 8 segundos porque o
+  // numero do proprio dono tinha saudacao automatica: cada resposta da Cleo
+  // disparava a saudacao de volta. Sem esta guarda, qualquer dono com saudacao
+  // do WhatsApp Business ativa queima token de IA em loop e inunda o numero.
+  //
+  // Antes de gerar QUALQUER resposta (local ou IA) -- a chamada de IA e o custo
+  // real do loop.
+  try {
+    const historicoRecente = await messageRepo.getByLead(lead.id, 6);
+    const recebidas = (historicoRecente || [])
+      .filter((m: any) => m.direction === 'inbound')
+      .map((m: any) => ({ texto: String(m.text || ''), timestamp: new Date(m.timestamp).getTime() }));
+
+    const veredito = deveSilenciarContato(String(text || ''), recebidas, Date.now());
+    if (veredito.silenciar) {
+      container.logger.warn(
+        { module: 'processor', leadId: lead.id, motivo: veredito.motivo },
+        'contato silenciado: conversa em loop (auto-resposta ou repeticao) — nenhuma resposta enviada',
+      );
+      return;
+    }
+  } catch (error: any) {
+    // Fail-open: falha no antifraude nunca pode impedir de atender um cliente.
+    container.logger.warn({ err: error?.message }, 'falha ao avaliar loop — seguindo com a resposta');
+  }
 
   // Se o cliente mandou áudio, transcrever antes de gerar resposta
   let messageText = text;

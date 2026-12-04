@@ -78,7 +78,7 @@ export async function generateClientReply(
   }
 }
 
-function buildFallbackReply(business: BusinessContext, isOutsideHours: boolean): string {
+export function buildFallbackReply(business: BusinessContext, isOutsideHours: boolean): string {
   const { ownerName, toneOfVoice } = business;
 
   if (isOutsideHours) {
@@ -92,12 +92,35 @@ function buildFallbackReply(business: BusinessContext, isOutsideHours: boolean):
     }
   }
 
+  // A Cleo se apresenta pelo NOME DELA, nao pelo do dono: o cliente precisa
+  // saber com quem fala. E quando `ownerName` ainda e o rotulo do template
+  // ("Seu Nome"), a saudacao omite o nome em vez de dizer "assistente de
+  // Seu Nome" -- visto em producao em 05/12/2026.
+  const negocio = nomeDoNegocio(ownerName);
+  const deQuem = negocio ? ` de ${negocio}` : '';
+
   switch (toneOfVoice) {
     case 'formal':
-      return `Boa tarde! Sou a assistente de ${ownerName}. Sua mensagem foi registrada e retornaremos em breve.`;
+      return `Boa tarde! Sou a Cleo, assistente${deQuem}. Sua mensagem foi registrada e retornaremos em breve.`;
     case 'casual':
-      return `E aí! 👋 Sou a assistente de ${ownerName}. Já anotei e a gente te responde logo!`;
+      return `E aí! 👋 Sou a Cleo, assistente${deQuem}. Já anotei e a gente te responde logo!`;
     default:
-      return `Olá! 😊 Sou a assistente de ${ownerName}. Já anotei seu contato e vamos te retornar em breve!`;
+      return `Olá! 😊 Sou a Cleo, a assistente${deQuem}. Já anotei seu contato e vamos te retornar em breve!`;
   }
+}
+
+/**
+ * Nome do negocio utilizavel na saudacao ao cliente.
+ *
+ * POR QUE: em 05/12/2026 a Cleo respondeu ao cliente "Sou a assistente de Seu
+ * Nome" -- `user.name` estava com o rotulo do template de ativacao. Um nome
+ * errado e pior que nenhum: o cliente ve que o sistema nao foi configurado.
+ * Devolve undefined e a saudacao sai sem o "de X".
+ */
+function nomeDoNegocio(valor?: string | null): string | undefined {
+  const v = (valor ?? '').trim();
+  if (!v) return undefined;
+  if (/^(seu|sua)?\s*(nome|neg[oó]cio|servi[çc]os?|hor[aá]rio)\s*$/i.test(v)) return undefined;
+  if (/^\+?\(?\d[\d\s()-]*$/.test(v)) return undefined;
+  return v;
 }
