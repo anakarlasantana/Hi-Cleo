@@ -106,27 +106,44 @@ export async function startTrial(phone: string, name: string): Promise<string> {
 /** Limpa dados de um telefone de teste (para repetir) */
 export async function cleanupPhone(phone: string): Promise<void> {
   const db = getPool();
-  const userSubquery = `(SELECT id FROM users WHERE phone = $1)`;
-  await db.query(`DELETE FROM messages WHERE lead_id IN (SELECT id FROM leads WHERE user_id IN ${userSubquery})`, [phone]);
-  await db.query(`DELETE FROM follow_ups WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM leads WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM businesses WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM onboarding_states WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM terms_consent WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM cancellations WHERE user_id IN ${userSubquery}`, [phone]);
-  // Colaboradores referenciam o dono (FK users.owner_user_id): apagar primeiro
-  await db.query(`DELETE FROM whatsapp_sessions WHERE user_id IN (SELECT id FROM users WHERE owner_user_id IN ${userSubquery})`, [phone]);
-  await db.query(`DELETE FROM users WHERE owner_user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM whatsapp_sessions WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM subscription_events WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM invites WHERE owner_user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM excluded_contacts WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM rules WHERE user_id IN ${userSubquery}`, [phone]);
-  await db.query(`DELETE FROM payments WHERE activation_code_id IN (SELECT id FROM activation_codes WHERE user_id IN ${userSubquery})`, [phone]);
-  await db.query(`DELETE FROM activation_codes WHERE user_id IN ${userSubquery}`, [phone]);
+
+  /**
+   * Remove um usuário e tudo que aponta para ele, na ordem que respeita as FKs.
+   *
+   * POR QUE parametrizado: o colaborador tambem tem leads, mensagens e sessão.
+   * A versão anterior limpava só o DONO e depois apagava o colaborador
+   * (`DELETE FROM users WHERE owner_user_id IN ...`) — o que quebrava com
+   * `leads_user_id_fkey` sempre que um cenário de Equipe deixava um cliente no
+   * número do atendente. Observado no `equipe-atendente`.
+   */
+  const limparUsuario = async (subquery: string) => {
+    await db.query(`DELETE FROM messages WHERE lead_id IN (SELECT id FROM leads WHERE user_id IN ${subquery})`, [phone]);
+    await db.query(`DELETE FROM follow_ups WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM leads WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM businesses WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM onboarding_states WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM terms_consent WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM cancellations WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM subscription_events WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM invites WHERE owner_user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM excluded_contacts WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM rules WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM payments WHERE activation_code_id IN (SELECT id FROM activation_codes WHERE user_id IN ${subquery})`, [phone]);
+    await db.query(`DELETE FROM activation_codes WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM whatsapp_sessions WHERE user_id IN ${subquery}`, [phone]);
+    await db.query(`DELETE FROM users WHERE id IN ${subquery}`, [phone]);
+  };
+
+  const dono = `(SELECT id FROM users WHERE phone = $1)`;
+  const colaboradores = `(SELECT id FROM users WHERE owner_user_id IN ${dono})`;
+
+  // Colaboradores primeiro: eles referenciam o dono por FK.
+  await limparUsuario(colaboradores);
+  await limparUsuario(dono);
+
   await db.query(`DELETE FROM trial_attempts WHERE phone = $1`, [phone]);
-  await db.query(`DELETE FROM users WHERE phone = $1`, [phone]);
 }
+
 
 /** Fecha pool do banco */
 export async function closeDb(): Promise<void> {

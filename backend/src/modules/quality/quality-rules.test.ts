@@ -19,16 +19,27 @@ import {
 
 describe('encontrarPlaceholders — BUG-011 nunca mais passa', () => {
   it.each([
+    // O rótulo aparece como VALOR (o BUG-011 literal).
     ['Vi que seu nome é Seu Nome — posso te chamar assim?'],
-    ['Qual o seu negócio?'],
-    ['Me conta os Serviços que oferece'],
-    ['Qual seu Horário de atendimento?'],
-  ])('reprova resposta com rótulo do template: %s', (texto) => {
+    ['Anotei: Seu Negócio'],
+    ['Registrei Serviços que oferece'],
+    ['Seu horário é Horário de atendimento'],
+    // Formas do template novo.
+    ['Confirma: [seu nome], [seu negócio]?'],
+  ])('reprova rótulo usado como valor: %s', (texto) => {
     expect(encontrarPlaceholders(texto).length).toBeGreaterThan(0);
   });
 
-  it('não reprova resposta com nome real', () => {
-    expect(encontrarPlaceholders('Prazer, Ana Karla! Vamos configurar sua Cleo.')).toEqual([]);
+  it.each([
+    // Perguntas e títulos legítimos — a suíte completa reprovou esses casos
+    // duas vezes; eles NÃO são vazamento de template.
+    ['Qual o seu negócio?'],
+    ['Me diz seu nome pra eu começar.'],
+    ['Qual seu horário de atendimento?'],
+    ['📎 *Horário de atendimento* — "muda horário pra 8h às 20h"'],
+    ['Prazer, Ana Karla! Vamos configurar sua Cleo.'],
+  ])('NÃO reprova pergunta ou título legítimo: %s', (texto) => {
+    expect(encontrarPlaceholders(texto)).toEqual([]);
   });
 });
 

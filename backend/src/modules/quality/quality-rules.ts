@@ -11,12 +11,37 @@
  */
 
 /** Rótulos do template de ativação que NUNCA podem aparecer numa resposta. */
+/**
+ * Rótulos do template que NUNCA podem aparecer como DADO numa resposta.
+ *
+ * HISTÓRICO DE ERROS (a suíte completa pegou os dois):
+ *
+ * 1. `/seu\s+nome/i` reprovava o onboarding legítimo — a Cleo PERGUNTA "qual o
+ *    seu negócio?".
+ * 2. A tentativa de corrigir exigindo CAIXA ALTA tambem falhou: a Cleo usa
+ *    "Horário de atendimento" e "Serviços" como TÍTULOS no menu de ajuda.
+ *
+ * Conclusão: o rótulo do template é uma expressão comum em português; casar a
+ * frase solta nunca vai ser confiável. O sinal real do BUG-011 é o rótulo usado
+ * **como valor** — "vi que seu nome é Seu Nome" — ou a forma entre colchetes, que
+ * só existe no template.
+ *
+ * Preferimos PRECISÃO a cobertura: um falso positivo reprova uma conversa boa e
+ * polui o relatório inteiro (aconteceu 2× em 11 cenários).
+ */
 const PLACEHOLDERS = [
-  /seu\s+nome/i,
-  /seu\s+neg[óo]cio/i,
-  /servi[çc]os\s+que\s+oferece/i,
-  /hor[áa]rio\s+de\s+atendimento/i,
-  /seu\s+servi[çc]o/i,
+  // Formas do template novo — inequívocas.
+  /\[seu\s+nome\]/i,
+  /\[seu\s+neg[óo]cio\]/i,
+  /\[servi[çc]os[^\]]*\]/i,
+  /\[hor[áa]rio[^\]]*\]/i,
+  // Rótulo usado como VALOR da conversa (o BUG-011 literal).
+  //
+  // Sem `\b` no início: `é` é acentuado e NÃO é `\w` em JS sem a flag `u`, então
+  // `\bé` nunca casa. O gatilho é a palavra que introduz o valor (é / chamar de /
+  // anotei / registrei); a frase sozinha ("Horário de atendimento" num menu) não
+  // basta.
+  /(?:é|chamar(?:\s+de)?|chamo\s+de|anotei|registrei)\s*:?\s*(?:seu\s+nome|seu\s+neg[óo]cio|servi[çc]os\s+que\s+oferece|hor[áa]rio\s+de\s+atendimento)/i,
 ];
 
 export interface FalhaDeterministica {
