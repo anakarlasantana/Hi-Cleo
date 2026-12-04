@@ -8,7 +8,7 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import type { AiClient } from './ai-client.js';
 import type { Turn } from './simulator.js';
-import { config, type Scenario } from './config.js';
+import { config, scenarios, type Scenario } from './config.js';
 
 const __dirname = typeof import.meta.dirname === 'string'
   ? import.meta.dirname
@@ -32,7 +32,26 @@ function loadPregeneratedPersonas(count: number): Persona[] | null {
     }>;
 
     // Pega a quantidade solicitada (ou todas se menos que count)
-    return personas.slice(0, count).map((p, i) => ({
+    const selecionadas = personas.slice(0, count);
+
+    // Valida o cenário de cada persona contra a lista real de `config.ts`.
+    //
+    // POR QUE: em 05/12/2026 duas personas (`dono_onboarding`,
+    // `dono_consulta_clientes`) usavam cenários que NÃO existem no union
+    // `Scenario`. O harness não reclamava — caía no `default` do switch, rodava
+    // sem setup e produzia conversa sem sentido, contada como reprovação da
+    // Cleo. Falhar aqui, com o nome e a lista, é melhor que mascarar.
+    const validos = new Set(scenarios.map((s) => s.name));
+    const invalidos = selecionadas.filter((p) => !validos.has(p.scenario as Scenario));
+    if (invalidos.length > 0) {
+      const detalhe = invalidos.map((p) => `"${p.name}" → "${p.scenario}"`).join(', ');
+      throw new Error(
+        `personas.json tem cenário inexistente em config.ts: ${detalhe}. ` +
+        `Cenários válidos: ${[...validos].join(', ')}`,
+      );
+    }
+
+    return selecionadas.map((p, i) => ({
       name: p.name,
       scenario: p.scenario as Scenario,
       description: p.description,
@@ -153,6 +172,8 @@ function getFirstMessageInstructions(scenario: Scenario): string {
       return 'Peça para mudar alguma configuração. Exemplos: "muda meu horário pra 9 às 18", "quero que a Cleo responda mais formal", "pausa o atendimento hoje".';
     case 'disconnect_collaborator':
       return 'O dono quer remover o acesso de um colaborador. MANDE de cara o comando com o número completo do colaborador (ex: "desconecta 5548999887766" ou "pode tirar o acesso do 5548999887766").';
+    case 'follow-up-estagnado':
+      return 'Você é o DONO e quer saber quem ficou sem resposta. Mande algo direto como "tenho cliente sem resposta?" ou "quem tá me esperando?".';
     default:
       return 'Gere uma mensagem natural e curta.';
   }
@@ -183,6 +204,8 @@ function getScenarioInstructions(scenario: Scenario): string {
       return 'Se a Cleo confirmou, encerre. Se pediu detalhes, forneça. Pode pedir outra mudança de config.';
     case 'disconnect_collaborator':
       return 'Se a Cleo confirmou a desconexão, agradeça e encerre com [FIM]. Se pediu confirmação, confirme ("isso, pode desconectar"). Se pediu o número, forneça o telefone completo.';
+    case 'follow-up-estagnado':
+      return 'Você é o DONO. Se a Cleo listou os clientes frios, pergunte qual deles você deveria retomar primeiro e encerre com [FIM]. Se ela disse que está tudo em dia, questione: "tem certeza? a Carla e o Diego não ficaram esperando?"';
     default:
       return 'Continue a conversa naturalmente.';
   }
@@ -244,6 +267,8 @@ function getFallbackFirstMessage(scenario: Scenario): string {
       return 'como tá meu negócio hoje?';
     case 'disconnect_collaborator':
       return 'quero remover um colaborador';
+    case 'follow-up-estagnado':
+      return 'tenho cliente sem resposta?';
     default:
       return 'oi';
   }

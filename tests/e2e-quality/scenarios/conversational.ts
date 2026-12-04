@@ -20,6 +20,7 @@ import {
   seedProspectedTrial,
   seedTestLead,
   seedClientLeads,
+  seedLeadsParaFollowUp,
   sendMaterial,
   sendMessage,
   sendMessageAsClient,
@@ -46,6 +47,7 @@ export function getMaxTurns(scenario: Scenario): number {
     case 'client_multi_request':
     case 'client_sticker':
     case 'client_opt_out':
+    case 'follow-up-estagnado':
       return 3;
     case 'invite_flow':
     case 'configure_rules':
@@ -264,8 +266,26 @@ async function runConversation(personaAi: AiClient, judgeAi: AiClient, persona: 
       // O dono precisa de clientes de verdade para o cenário testar as listas
       // (senão a única "lead" é o próprio dono e a resposta não diz nada).
       if (persona.scenario === 'owner_command') {
-        await seedClientLeads(ownerUserId);
+        // As duas armadilhas (dono e Cleo como leads) fazem QUALQUER cenário de
+        // dono provar o filtro do FIX-006/FIX-012 — antes só o teste unitário
+        // cobria, e em produção a plataforma apareceu como cliente.
+        await seedClientLeads(ownerUserId, {
+          ownerPhone: persona.phone,
+          secretaryPhone: process.env.SECRETARY_PHONE,
+        });
       }
+      break;
+    }
+
+    case 'follow-up-estagnado': {
+      const ownerUserId = await createTestUser(persona.phone, persona.name, {
+        plan: 'solo',
+        subscriptionStatus: 'active',
+        onboardingComplete: true,
+      });
+      // Dois leads frios: um com `last_interaction` NULL (o caso que a query
+      // antiga nunca encontrava) e outro que falou há 3 dias (fora das 48h).
+      await seedLeadsParaFollowUp(ownerUserId);
       break;
     }
   }

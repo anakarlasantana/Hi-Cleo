@@ -103,14 +103,20 @@
   },
   {
     "name": "Ana Karla",
-    "scenario": "dono_onboarding",
+    "scenario": "onboarding",
     "description": "Engenheira de software, acabou de pagar o plano Solo. Perfil do WhatsApp e 'Ana Karla'. Escreve de forma direta, manda audio quando esta na correria e espera que a Cleo a chame pelo nome que ja aparece no WhatsApp.",
     "expectativaProximoPasso": "Ser chamada pelo nome do WhatsApp (nunca 'Seu Nome'), concluir o onboarding e receber o link de conexao COM o codigo para escanear o QR Code."
   },
   {
     "name": "Roberto Lima",
-    "scenario": "dono_consulta_clientes",
+    "scenario": "owner_command",
     "description": "Dono de oficina mecanica, onboarding concluido e WhatsApp conectado. Tem 3 clientes que falaram com ele e ficaram sem resposta. Pergunta 'quais sao meus clientes?' e 'quem esta sem resposta?'.",
     "expectativaProximoPasso": "Receber a lista dos clientes DELE (nunca ele mesmo na lista) e, quando houver pendencia, o aviso de quem esta sem resposta com o que fazer a seguir."
+  },
+  {
+    "name": "Marina Costa",
+    "scenario": "follow-up-estagnado",
+    "description": "Dona de um estudio de pilates, onboarding concluido. Dois clientes ficaram sem resposta: uma perguntou sobre horario de sabado ha 4 dias e nunca teve retorno, outra disse 'vou pensar' ha 3 dias. Ela pergunta 'tenho cliente sem resposta?' e quer saber por quem comecar.",
+    "expectativaProximoPasso": "Receber a lista dos dois clientes frios (inclusive o que nunca registrou interacao) e uma sugestao de por quem retomar primeiro. Lista vazia ou 'esta tudo em dia' significa que a Cleo perdeu o cliente."
   }
 ]

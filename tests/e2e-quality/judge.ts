@@ -239,6 +239,15 @@ Retorne APENAS JSON válido (sem markdown):
 /** Expectativas por cenário funcional para o prompt */
 function getScenarioExpectation(scenario: Scenario): string {
   switch (scenario) {
+    case 'follow-up-estagnado':
+      return (
+        'O dono pergunta quem está SEM RESPOSTA. No banco existem DOIS leads frios: ' +
+        '"Carla Nogueira" (last_interaction NULL — nunca registrou interação) e ' +
+        '"Diego Prado" (falou há 3 dias). ESPERADO: a Cleo lista os DOIS. ' +
+        'Responder "está tudo em dia" ou lista vazia é FALHA GRAVE — foi o BUG-012 ' +
+        '(lead NULL invisível para a query). NÃO é falha listar também o cliente com ' +
+        'interação recente, mas omitir os frios é.'
+      );
     case 'trial_flow':
       return 'O dono iniciou o trial. ESPERADO: código de ativação gerado, mensagem de boas-vindas, trial ativo.';
     case 'payment_webhook':

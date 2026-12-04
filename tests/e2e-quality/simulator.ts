@@ -393,7 +393,15 @@ export async function createTestUser(
  * - Ana: criada hoje, interagiu agora → `list_leads` / `leads_today`
  * - Bruno: criado há 3 dias, última interação há 3 dias → `no_reply` (48h)
  */
-export async function seedClientLeads(userId: string): Promise<void> {
+export async function seedClientLeads(
+  userId: string,
+  opcoes: {
+    /** Telefone do dono — plantado como lead para provar que é filtrado (FIX-006). */
+    ownerPhone?: string;
+    /** Número da Cleo — plantado como lead (FIX-012, BUG-019). */
+    secretaryPhone?: string;
+  } = {},
+): Promise<void> {
   const db = getPool();
 
   const ana = await db.query(
@@ -418,6 +426,67 @@ export async function seedClientLeads(userId: string): Promise<void> {
     `INSERT INTO messages (id, lead_id, text, direction, timestamp)
      VALUES (gen_random_uuid(), $1, 'me manda os horários?', 'outbound', NOW() - INTERVAL '3 days')`,
     [bruno.rows[0].id],
+  );
+
+  // ── Armadilhas: a plataforma NÃO é cliente ────────────────────────────────
+  //
+  // Em produção (05/12/2026) o dono apareceu como lead dele mesmo (BUG-013) e a
+  // própria Cleo virou lead "Cleo - Secretária virtual" (BUG-019), então a
+  // resposta a "meus clientes" listava a plataforma. Plantar as duas linhas aqui
+  // é o que faz QUALQUER cenário de dono provar o filtro — antes isso só era
+  // verificado por teste unitário.
+  if (opcoes.ownerPhone) {
+    await db.query(
+      `INSERT INTO leads (id, user_id, name, phone, status, last_interaction, created_at)
+       VALUES (gen_random_uuid(), $1, 'Dono (armadilha)', $2, 'new', NULL, NOW())`,
+      [userId, opcoes.ownerPhone],
+    );
+  }
+
+  if (opcoes.secretaryPhone) {
+    await db.query(
+      `INSERT INTO leads (id, user_id, name, phone, status, last_interaction, created_at)
+       VALUES (gen_random_uuid(), $1, 'Cleo - Secretária virtual', $2, 'new', NULL, NOW())`,
+      [userId, opcoes.secretaryPhone],
+    );
+  }
+}
+
+/**
+ * Semeia os dois casos de "conversa esfriou" que os FIX-005/FIX-011 corrigiram.
+ *
+ * POR QUE um seed próprio: `seedClientLeads` cria um lead com interação RECENTE
+ * (10 min) que, por definição, não deve aparecer em "sem resposta". Para testar
+ * a lista é preciso o caso oposto — e o mais crítico é `last_interaction = NULL`,
+ * que em SQL não casa com `NULL < timestamp` e ficava invisível para sempre.
+ */
+export async function seedLeadsParaFollowUp(userId: string): Promise<void> {
+  const db = getPool();
+
+  // NULL — o caso que a query antiga nunca encontrava.
+  const semInteracao = await db.query(
+    `INSERT INTO leads (id, user_id, name, phone, status, last_interaction, created_at)
+     VALUES (gen_random_uuid(), $1, 'Carla Nogueira', '5548988880011', 'new', NULL, NOW() - INTERVAL '4 days')
+     RETURNING id`,
+    [userId],
+  );
+  await db.query(
+    `INSERT INTO messages (id, lead_id, text, direction, timestamp)
+     VALUES (gen_random_uuid(), $1, 'oi, vocês atendem no sábado?', 'inbound', NOW() - INTERVAL '4 days')`,
+    [semInteracao.rows[0].id],
+  );
+
+  // Interagiu há 3 dias — fora da janela de 48h.
+  const frio = await db.query(
+    `INSERT INTO leads (id, user_id, name, phone, status, last_interaction, created_at)
+     VALUES (gen_random_uuid(), $1, 'Diego Prado', '5548988880012', 'new', NOW() - INTERVAL '3 days', NOW() - INTERVAL '5 days')
+     RETURNING id`,
+    [userId],
+  );
+  await db.query(
+    `INSERT INTO messages (id, lead_id, text, direction, timestamp)
+     VALUES (gen_random_uuid(), $1, 'vou pensar e te falo', 'inbound', NOW() - INTERVAL '3 days')`,
+    [frio.rows[0].id],
   );
 }
 

@@ -49,7 +49,8 @@ export type Scenario =
   | 'client_unknown_question'
   | 'client_multi_request'
   | 'client_sticker'
-  | 'client_opt_out';
+  | 'client_opt_out'
+  | 'follow-up-estagnado';
 
 /** Tipo de avaliação para cada cenário */
 export type EvaluationType = 'llm_judge' | 'deterministic' | 'hybrid';
@@ -191,6 +192,16 @@ export const scenarios: ScenarioMeta[] = [
   {
     name: 'client_opt_out',
     description: 'Cliente pede para não receber mais mensagens — opt-out registrado e reativação ao voltar',
+    requiresSpecialSetup: true,
+    evaluationType: 'hybrid',
+  },
+  {
+    // TEST-001 CA-5: o cenário que faltava para pegar o BUG-012/FIX-005 — o
+    // banco tem lead com `last_interaction = NULL` e o dono pergunta quem está
+    // sem resposta. Antes da correção a lista vinha vazia ("tudo em dia") com
+    // conversa pendente.
+    name: 'follow-up-estagnado',
+    description: 'Dono pergunta quem está sem resposta com lead de last_interaction NULL e conversa de 3 dias atrás',
     requiresSpecialSetup: true,
     evaluationType: 'hybrid',
   },
