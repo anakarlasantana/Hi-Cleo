@@ -206,3 +206,103 @@ DEPLOY-005 CA-9.
 
 A Evolution v2 manda `data.messages[]`; o controller lia `data.key` e estourava
 `Cannot read properties of undefined (reading 'remoteJid')`. A Cleo ficava muda com `200` na resposta.
+
+---
+
+## BUG-012 · Follow-up nunca acompanha clientes (`follow_ups = 0`)
+
+**Status:** aberto — detectado em 05/12/2026 monitorando a conta `santanaanakala@gmail.com`.
+
+**Prioridade:** CRÍTICA (é a proposta central do produto: "não perca cliente por esquecimento")
+
+### Sintoma
+
+```sql
+select count(*) from follow_ups;  -- 0
+select phone, name, status, last_interaction from leads;
+-- 558591870847 | Seu Nome | new | NULL
+```
+
+O dono relata "a Cleo não está acompanhando meus clientes".
+
+### Causa (dupla)
+
+```ts
+// follow-up.repository.ts:51
+and(
+  eq(leads.userId, userId),
+  lt(leads.lastInteraction, threshold),   // ← NULL nunca casa
+  inArray(leads.status, ['new', 'hot']),
+)
+```
+
+Em SQL, `NULL < timestamp` avalia como **NULL, não TRUE** — o `WHERE` descarta a linha.
+**Todo lead sem `last_interaction` fica invisível para o acompanhamento**, e é exatamente o
+estado de um lead recém-criado (onboarding, primeira mensagem).
+
+Na mesma função:
+
+```ts
+to return data as unknown as Lead[];
+```
+
+Mesmo que a query trouxesse linhas, `last_interaction`/`user_id` chegariam `undefined` —
+mesma classe do FIX-001.
+
+### Correção
+
+`or(isNull(leads.lastInteraction), lt(leads.lastInteraction, threshold))` + mapper `toLead()`.
+
+---
+
+## BUG-013 · O dono vira lead dele mesmo
+
+**Status:** aberto — observado na mesma conta.
+
+```ts
+// message.processor.ts:266
+const ownerLead = await leadService.findOrCreate(user.id, phone, user.name || 'Dono');
+```
+
+Toda mensagem do dono para a Cleo cria um `lead` com o **próprio número dele**.
+
+### Impacto
+
+- A lista de "meus clientes" mostra a própria dona.
+- Com o BUG-012 corrigido, a Cleo passaria a **alertar sobre o dono** como cliente sem resposta.
+
+### Correção
+
+Não criar lead quando `phone === user.phone`; a resposta ainda é persistida (histórico do dono
+não é lista de cliente).
+
+---
+
+## BUG-014 · 12 casts `as unknown as` restantes no backend
+
+**Status:** aberto — levantado na revisão do FIX-001.
+
+```
+cancellation.repository.ts → 5  (Cancellation, UserSubscription)
+invites.repository.ts      → 3  (Invite, Invite[])
+follow-up.repository.ts    → 1  (Lead[])
+```
+
+O `.harness/instructions.md` proíbe o cast. Cada ocorrência pode estar entregando campos
+camelCase como `undefined` em um port que espera snake_case — e o defeito só aparece no
+comportamento, nunca no TypeScript.
+
+---
+
+## BUG-015 · Onboarding grava o negocio errado
+
+**Status:** aberto — dados de produção.
+
+```sql
+select name, type, services from businesses;
+-- "Engenheira de software" | "" | "Engenheira de software"
+```
+
+`name` recebeu a **profissão**, `services` duplicou o mesmo valor e `type` ficou vazio.
+O dono declarou "Engenheira de software" como negócio e o sistema não separou nome do negócio,
+tipo e serviços.

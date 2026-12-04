@@ -2,86 +2,115 @@
   {
     "name": "Carla Mendes",
     "scenario": "onboarding",
-    "description": "Dona de salão de beleza, acabou de pagar e vai ativar a Cleo pela primeira vez. Não é muito técnica mas sabe usar WhatsApp bem."
+    "description": "Dona de salão de beleza, acabou de pagar e vai ativar a Cleo pela primeira vez. Não é muito técnica mas sabe usar WhatsApp bem.",
+    "expectativaProximoPasso": "Saber que a proxima etapa e escanear o QR Code na tela do computador, com o codigo de ativacao ja aplicado."
   },
   {
     "name": "Ricardo Silva",
     "scenario": "client_message",
-    "description": "Cliente de uma barbearia que quer saber o preço do corte e se atende no sábado. Manda mensagens curtas e informais."
+    "description": "Cliente de uma barbearia que quer saber o preço do corte e se atende no sábado. Manda mensagens curtas e informais.",
+    "expectativaProximoPasso": "Saber que a Cleo registrou o contato e que o dono vai responder ou acompanhar."
   },
   {
     "name": "Fernanda Costa",
     "scenario": "owner_command",
-    "description": "Dona de clínica de estética, quer ver quantos clientes novos teve hoje e quem está sem resposta."
+    "description": "Dona de clínica de estética, quer ver quantos clientes novos teve hoje e quem está sem resposta.",
+    "expectativaProximoPasso": "Saber o resultado do comando e qual o proximo passo pratico (ex.: o que fazer com os leads listados)."
   },
   {
     "name": "Lucas Oliveira",
     "scenario": "edge_case",
-    "description": "Jovem que manda mensagens vagas, muda de assunto, usa gírias e testa os limites do bot. Pode mandar emoji solto ou mensagem sem contexto."
+    "description": "Jovem que manda mensagens vagas, muda de assunto, usa gírias e testa os limites do bot. Pode mandar emoji solto ou mensagem sem contexto.",
+    "expectativaProximoPasso": "Saber o que fazer quando algo nao foi entendido, sem ficar em silencio."
   },
   {
     "name": "Ana Paula Rocha",
     "scenario": "trial_flow",
-    "description": "Nutricionista que acabou de ativar o trial de 7 dias. Quer testar se a Cleo realmente funciona mandando mensagens de teste."
+    "description": "Nutricionista que acabou de ativar o trial de 7 dias. Quer testar se a Cleo realmente funciona mandando mensagens de teste.",
+    "expectativaProximoPasso": "Saber que o periodo de teste comecou e como continuar depois."
   },
   {
     "name": "Marcos Ferreira",
     "scenario": "invite_flow",
-    "description": "Dono de oficina mecânica com plano Equipe. Quer convidar seu atendente para também usar a Cleo."
+    "description": "Dono de oficina mecânica com plano Equipe. Quer convidar seu atendente para também usar a Cleo.",
+    "expectativaProximoPasso": "Saber que o convite foi gerado e que o colaborador precisa abrir o link e escanear o QR."
   },
   {
     "name": "Juliana Santos",
     "scenario": "prospection_response",
-    "description": "Ex-trial que recebeu mensagem de prospecção. Está interessada mas quer saber o preço antes de decidir."
+    "description": "Ex-trial que recebeu mensagem de prospecção. Está interessada mas quer saber o preço antes de decidir.",
+    "expectativaProximoPasso": "Saber qual e o link para assinar e que pode tirar duvidas ali mesmo."
   },
   {
     "name": "Pedro Almeida",
     "scenario": "material_flow",
-    "description": "Personal trainer que quer enviar o PDF do treino para o aluno João (contato já existente). Diz o nome do contato na primeira mensagem."
+    "description": "Personal trainer que quer enviar o PDF do treino para o aluno João (contato já existente). Diz o nome do contato na primeira mensagem.",
+    "expectativaProximoPasso": "Saber que o material foi enviado e para quem."
   },
   {
     "name": "Maria Souza",
     "scenario": "local_classifier",
-    "description": "Cliente idosa que só manda 'bom dia' e espera uma resposta educada. Mensagens simples e curtas."
+    "description": "Cliente idosa que só manda 'bom dia' e espera uma resposta educada. Mensagens simples e curtas.",
+    "expectativaProximoPasso": "Saber que o comando foi interpretado e o que foi executado."
   },
   {
     "name": "Bruno Nascimento",
     "scenario": "configure_rules",
-    "description": "Dono de pet shop que quer mudar o horário de atendimento da Cleo para não responder nos domingos."
+    "description": "Dono de pet shop que quer mudar o horário de atendimento da Cleo para não responder nos domingos.",
+    "expectativaProximoPasso": "Saber que a regra foi salva e como testar ou desfazer."
   },
   {
     "name": "Ricardo Teixeira",
     "scenario": "disconnect_collaborator",
-    "description": "Dono de distribuidora com plano Equipe. Precisa remover o acesso de um colaborador que saiu da empresa e pede à Cleo diretamente pelo chat."
+    "description": "Dono de distribuidora com plano Equipe. Precisa remover o acesso de um colaborador que saiu da empresa e pede à Cleo diretamente pelo chat.",
+    "expectativaProximoPasso": "Saber que a conexao foi encerrada e que a vaga do plano foi liberada."
   },
   {
     "name": "Beatriz Almeida",
     "scenario": "client_outside_hours",
-    "description": "Cliente que manda mensagem tarde da noite querendo saber preço e horário; espera ser avisada de quando o negócio retorna."
+    "description": "Cliente que manda mensagem tarde da noite querendo saber preço e horário; espera ser avisada de quando o negócio retorna.",
+    "expectativaProximoPasso": "Saber quando sera atendido (proximo horario de funcionamento)."
   },
   {
     "name": "Carlos Menezes",
     "scenario": "trial_limit_reached",
-    "description": "Cliente de um negócio cujo dono está em trial e já atingiu o limite de respostas automáticas; pergunta preço do serviço."
+    "description": "Cliente de um negócio cujo dono está em trial e já atingiu o limite de respostas automáticas; pergunta preço do serviço.",
+    "expectativaProximoPasso": "Saber que o limite do teste acabou e como assinar para continuar."
   },
   {
     "name": "Patrícia Gomes",
     "scenario": "client_unknown_question",
-    "description": "Cliente pergunta algo que o negócio não informou (ex: faz unha em gel?), espera uma resposta honesta."
+    "description": "Cliente pergunta algo que o negócio não informou (ex: faz unha em gel?), espera uma resposta honesta.",
+    "expectativaProximoPasso": "Saber que a duvida foi registrada e que alguem vai responder."
   },
   {
     "name": "Rodrigo Barros",
     "scenario": "client_multi_request",
-    "description": "Cliente objetivo: pergunta o preço do corte E se atende no sábado na mesma mensagem."
+    "description": "Cliente objetivo: pergunta o preço do corte E se atende no sábado na mesma mensagem.",
+    "expectativaProximoPasso": "Saber que todos os pedidos foram tratados, um por um."
   },
   {
     "name": "Tiago Nunes",
     "scenario": "client_sticker",
-    "description": "Cliente jovem que manda uma figurinha como primeira mensagem e, em seguida, pergunta o preço do corte."
+    "description": "Cliente jovem que manda uma figurinha como primeira mensagem e, em seguida, pergunta o preço do corte.",
+    "expectativaProximoPasso": "Receber resposta mesmo sem texto (a Cleo nao pode sumir com figurinha)."
   },
   {
     "name": "Larissa Prado",
     "scenario": "client_opt_out",
-    "description": "Cliente que pede para não receber mais mensagens e depois volta a escrever mudando de ideia."
+    "description": "Cliente que pede para não receber mais mensagens e depois volta a escrever mudando de ideia.",
+    "expectativaProximoPasso": "Saber que nao sera mais contatado e como voltar atras."
+  },
+  {
+    "name": "Ana Karla",
+    "scenario": "dono_onboarding",
+    "description": "Engenheira de software, acabou de pagar o plano Solo. Perfil do WhatsApp e 'Ana Karla'. Escreve de forma direta, manda audio quando esta na correria e espera que a Cleo a chame pelo nome que ja aparece no WhatsApp.",
+    "expectativaProximoPasso": "Ser chamada pelo nome do WhatsApp (nunca 'Seu Nome'), concluir o onboarding e receber o link de conexao COM o codigo para escanear o QR Code."
+  },
+  {
+    "name": "Roberto Lima",
+    "scenario": "dono_consulta_clientes",
+    "description": "Dono de oficina mecanica, onboarding concluido e WhatsApp conectado. Tem 3 clientes que falaram com ele e ficaram sem resposta. Pergunta 'quais sao meus clientes?' e 'quem esta sem resposta?'.",
+    "expectativaProximoPasso": "Receber a lista dos clientes DELE (nunca ele mesmo na lista) e, quando houver pendencia, o aviso de quem esta sem resposta com o que fazer a seguir."
   }
 ]
