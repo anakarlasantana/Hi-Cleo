@@ -3,6 +3,25 @@ import { container } from '../../container.js';
 import { env } from '../../shared/config/env.js';
 import { withinServiceWindow } from '../../shared/utils/owner-notices.js';
 
+/**
+ * Remove da lista de leads estagnados o registro cujo telefone e o do PROPRIO dono.
+ *
+ * POR QUE existe: o dono conversando com a Cleo cria um lead com o numero dele
+ * (o lead e necessario para persistir o historico da conversa). Sem este filtro,
+ * o alerta de follow-up acusa a dona como "cliente esperando retorno" -- e um
+ * aviso que se aprende a ignorar. BUG-013 / FIX-006.
+ *
+ * Compara em digitos: `+55 85 98708-4847` e `5585987084847` sao o mesmo numero.
+ */
+export function removerLeadDoDono<T extends { phone?: string | null }>(
+  leadsEstagnados: T[],
+  telefoneDono?: string | null,
+): T[] {
+  const dono = (telefoneDono || '').replace(/\D/g, '');
+  if (!dono) return leadsEstagnados;
+  return leadsEstagnados.filter((lead) => (lead.phone || '').replace(/\D/g, '') !== dono);
+}
+
 export function startFollowUpCron(): void {
   const schedule = env.FOLLOWUP_CRON_SCHEDULE;
   const staleHours = env.FOLLOWUP_STALE_HOURS;
@@ -42,7 +61,15 @@ export function startFollowUpCron(): void {
         if (!user.phone) continue;
 
         leadsVarridos += 1;
-        const staleLeads = await followUpRepo.checkStaleLeads(user.id, staleHours);
+        const staleEncontrados = await followUpRepo.checkStaleLeads(user.id, staleHours);
+
+        // FIX-006 / BUG-013: o dono conversando com a Cleo cria um lead com o
+        // PROPRIO numero (o lead e necessario para persistir o historico).
+        // Sem este filtro, o alerta de follow-up acusa a propria dona como
+        // "cliente esperando retorno" -- ruido que treina o usuario a ignorar
+        // o aviso. Normaliza em digitos: formatacao do mesmo numero nao fura.
+        const staleLeads = removerLeadDoDono(staleEncontrados, user.phone);
+
         if (staleLeads.length === 0) continue;
         leadsQualificados += staleLeads.length;
 
