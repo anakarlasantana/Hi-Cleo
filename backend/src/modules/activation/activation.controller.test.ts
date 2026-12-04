@@ -155,18 +155,26 @@ describe('Activation Controller - QR Code Endpoints', () => {
       expect(ensureOrder).toBeLessThan(connectOrder);
     });
 
-    it('should reject an already used activation code', async () => {
+    it('gera o QR mesmo com código já usado (ativação concluída)', async () => {
+      // Regressão do BUG-009 (04/12/2026): rejeitar `used` aqui tornava a
+      // conexão IMPOSSÍVEL — o usuário ativa pelo WhatsApp e só depois abre
+      // esta tela, então no fluxo normal o código já está used.
+      // A proteção real é assinatura ativa + ownership, testados abaixo.
       vi.mocked(container.activationRepo.findCodeByValue).mockResolvedValue({
         code: 'ATIVAR-TEST', plan: 'solo', used: true, user_id: 'user-123',
       } as any);
+      vi.mocked(container.userRepo.findById).mockResolvedValue({
+        id: 'user-123', subscription_status: 'active',
+      } as any);
+      vi.mocked(container.planService.canAddUser).mockResolvedValue(true);
 
       const req = createMockReq({ code: 'ATIVAR-TEST' });
       const res = createMockRes();
 
       await handler(req, res);
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(container.messaging.getQrCode).not.toHaveBeenCalled();
+      expect(res.status).not.toHaveBeenCalledWith(400);
+      expect(container.messaging.getQrCode).toHaveBeenCalled();
     });
 
     it('should return 502 when QR code generation returns empty', async () => {

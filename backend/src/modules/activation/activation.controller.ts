@@ -78,11 +78,11 @@ activationRouter.get('/qrcode/:code', async (req: Request, res: Response) => {
       return;
     }
 
-    // Código já usado: gerar QR criaria uma instância órfã e confundiria o usuário
-    if (activationCode.used) {
-      res.status(400).json({ error: 'Este código de ativação já foi utilizado. Acesse a página de conexão.' });
-      return;
-    }
+    // Código já usado NÃO bloqueia: `used` significa "ativação concluída", não
+    // "código inválido". O usuário ativa pelo WhatsApp e SÓ DEPOIS abre esta
+    // tela para conectar — logo, no fluxo normal o código já está used aqui.
+    // Rejeitar aqui tornava a conexão impossível (400 sempre).
+    // A proteção real é a assinatura ativa + ownership, verificados abaixo.
 
     // Validar ownership: código deve ter user_id vinculado
     if (!activationCode.user_id) {

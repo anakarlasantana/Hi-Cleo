@@ -26,7 +26,11 @@ export function ConectarContent() {
   const [isRegisteringConsent, setIsRegisteringConsent] = useState(false)
   const [slots, setSlots] = useState<ConnectionSlots | null>(null)
   const [slotsError, setSlotsError] = useState<string | null>(null)
-  const { state: connectionState, fetchQRCode } = useQRConnection(hasAcceptedTerms && !slotsError ? activationCode : null)
+  // O `code` NÃO pode virar null quando `slots` falha: useQRConnection(null)
+  // retorna antes de buscar, o status fica "loading" para sempre e a tela
+  // mostra "Gerando QR Code..." eternamente. O erro de slots é cosmético
+  // (contador de vagas) — o QR deve ser tentado de qualquer forma.
+  const { state: connectionState, fetchQRCode } = useQRConnection(hasAcceptedTerms ? activationCode : null)
 
   // Buscar slots ao carregar
   useEffect(() => {

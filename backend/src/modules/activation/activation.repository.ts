@@ -33,7 +33,7 @@ export class DrizzleActivationRepository implements ActivationRepository {
       .returning();
 
     if (!data) throw new Error('Erro ao gerar código');
-    return data as unknown as ActivationCode;
+    return this.toActivationCode(data);
   }
 
   async findValidCode(code: string): Promise<ActivationCode | null> {
@@ -46,7 +46,7 @@ export class DrizzleActivationRepository implements ActivationRepository {
     if (!data) return null;
     if (new Date(data.expiresAt) < new Date()) return null;
 
-    return data as unknown as ActivationCode;
+    return this.toActivationCode(data);
   }
 
   async findCodeByValue(code: string): Promise<ActivationCode | null> {
@@ -57,7 +57,7 @@ export class DrizzleActivationRepository implements ActivationRepository {
       .limit(1);
 
     if (!data) return null;
-    return data as unknown as ActivationCode;
+    return this.toActivationCode(data);
   }
 
   async findByUserId(userId: string): Promise<ActivationCode | null> {
@@ -68,7 +68,37 @@ export class DrizzleActivationRepository implements ActivationRepository {
       .orderBy(desc(activationCodes.createdAt))
       .limit(1);
 
-    return (data as unknown as ActivationCode) || null;
+    return data ? this.toActivationCode(data) : null;
+  }
+
+  /**
+   * Converte a linha do Drizzle (camelCase) para `ActivationCode` (snake_case).
+   *
+   * POR QUE existe: sem este mapeamento `user_id` chegava **undefined** em todo
+   * lugar que usa o código de ativação. Consequência medida em 04/12/2026:
+   *   GET /api/activation/slots/:code   -> 404 'Código inválido'
+   *   GET /api/activation/qrcode/:code  -> 403 'Código sem vínculo de proprietário'
+   * para QUALQUER código, novo ou usado — ou seja, o QR Code nunca era gerado e
+   * o usuário não conseguia conectar o WhatsApp depois de ativar.
+   *
+   * O bug é o mesmo que já havia sido corrigido em `toUser` (Drizzle devolve
+   * `userId`, a interface espera `user_id`). O `.harness/instructions.md` do
+   * projeto proíbe `as unknown as Type` justamente por isso.
+   */
+  private toActivationCode(row: typeof activationCodes.$inferSelect): ActivationCode {
+    return {
+      id: row.id,
+      code: row.code,
+      plan: row.plan,
+      payment_id: row.paymentId,
+      used: row.used ?? false,
+      used_by: row.usedBy ?? undefined,
+      user_id: row.userId ?? null,
+      user_email: row.userEmail ?? null,
+      activated_at: row.activatedAt ? row.activatedAt.toISOString() : null,
+      expires_at: row.expiresAt.toISOString(),
+      created_at: (row.createdAt ?? row.expiresAt).toISOString(),
+    };
   }
 
   async markUsed(code: string, userId: string): Promise<void> {
