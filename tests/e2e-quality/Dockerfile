@@ -19,6 +19,12 @@ RUN cd backend && npm ci && npm cache clean --force
 # Copia código dos testes
 COPY tests/e2e-quality/ ./tests/e2e-quality/
 
+# Regras determinísticas vindas do produto (FIX-007/TEST-001).
+# O judge importa direto de backend/src/modules/quality para NÃO duplicar a
+# regra: uma fonte de verdade, já coberta por 18 testes no backend. Sem este
+# COPY o import resolve no `tsc` local e falha dentro do container.
+COPY backend/src/modules/quality/ ./backend/src/modules/quality/
+
 # Copia docs que a IA lê para avaliar respostas
 COPY docs/produto/ ./docs/produto/
 COPY docs/tecnico/arquitetura-ia.md ./docs/tecnico/arquitetura-ia.md
