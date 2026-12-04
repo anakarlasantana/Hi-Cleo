@@ -60,9 +60,25 @@ export class EvolutionApiAdapter implements MessagingPort {
     }
   }
 
+  /**
+   * Estado da conexao da instancia.
+   *
+   * POR QUE a leitura cobre os dois formatos: a Evolution v2 responde
+   * `{ instance: { instanceName, state } }` -- o estado fica ANINHADO. A versao
+   * anterior lia `response.data.state` (que e undefined nesse formato) e caia no
+   * fallback `|| 'close'`, entao getStatus devolvia 'close' SEMPRE, mesmo com a
+   * instancia `open`.
+   *
+   * Efeito medido em 05/12/2026: o monitor marcava a sessao como `disconnected`
+   * a cada 5 minutos; `findByInstance` (que filtra status='active') devolvia null
+   * e o processor descartava TODA mensagem de cliente. A Cleo parava de atender
+   * e a lista de "sem resposta" aparecia vazia -- sem nenhum erro.
+   */
   async getStatus(instance: string): Promise<ConnectionStatus> {
     const response = await this.api.get(`/instance/connectionState/${instance}`);
-    return response.data.state || 'close';
+    const data = response.data ?? {};
+    // v2: { instance: { state } } · v1/legado: { state }
+    return (data.instance?.state ?? data.state ?? 'close') as ConnectionStatus;
   }
 
   /**
