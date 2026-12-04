@@ -25,7 +25,7 @@ import { businesses } from '../../shared/schema.js';
  * Nome -- posso te chamar assim?". Em 04/12/2026 isso gravou
  * `{"nome":"Seu Nome","servicos":"Servicos que oferece"}` no onboarding.
  */
-const PLACEHOLDER_RE = /^(seu|sua)?\s*(nome|neg[oó]cio|servi[cç]os?(\s+que\s+oferece)?|hor[aá]rio(\s+de\s+atendimento)?|hor[aá]rio)\s*$/i;
+const PLACEHOLDER_RE = /^[\[(<]?\s*(seu|sua)?\s*(nome|neg[oó]cio|servi[cç]os?(\s+que\s+oferece)?|hor[aá]rio(\s+de\s+atendimento)?|hor[aá]rio)\s*[\])>]?\s*$/i;
 
 /** Nome utilizavel: nao vazio, nao placeholder, nao telefone. */
 /**

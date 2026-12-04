@@ -57,20 +57,35 @@ export function ActivationSteps({ phoneNumber, activationCode, fullMessage }: Pr
                 <p className="text-foreground text-sm leading-relaxed">
                   <span className="font-mono font-bold text-primary">{activationCode}</span>
                   <span className="text-muted-foreground"> | </span>
-                  <span className="italic text-muted-foreground">Seu Nome</span>
+                  <span className="italic text-muted-foreground">[seu nome]</span>
                   <span className="text-muted-foreground"> | </span>
-                  <span className="italic text-muted-foreground">Seu Negócio</span>
+                  <span className="italic text-muted-foreground">[seu negócio]</span>
                   <span className="text-muted-foreground"> | </span>
-                  <span className="italic text-muted-foreground">Serviços</span>
+                  <span className="italic text-muted-foreground">[serviços]</span>
                   <span className="text-muted-foreground"> | </span>
-                  <span className="italic text-muted-foreground">Horário</span>
+                  <span className="italic text-muted-foreground">[horário]</span>
                 </p>
               </div>
             </div>
 
             <p className="text-xs text-muted-foreground mb-3">
-              O código <span className="font-mono font-bold text-primary">{activationCode}</span> já está incluso. Substitua o restante com seus dados.
+              O código <span className="font-mono font-bold text-primary">{activationCode}</span> já está incluso. Substitua <strong>o que está entre colchetes</strong> com seus dados — apague os colchetes também.
             </p>
+
+            {/*
+              FIX-015: aviso sobre saudação automática. Uma mensagem de saudação
+              ou ausência ativa no WhatsApp Business responde a toda mensagem
+              recebida — inclusive às da Cleo — e a conversa entra em loop,
+              queimando créditos de IA e inundando o número. Guarda de loop
+              existe no backend (FIX-014/017), mas prevenir na origem é melhor.
+            */}
+            <div className="mb-4 rounded-xl border border-amber-300/60 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2">
+              <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                <strong>Antes de conectar:</strong> desative a <em>mensagem de saudação</em> e a{" "}
+                <em>mensagem de ausência</em> do seu WhatsApp Business. Se ficarem ativas, elas
+                respondem à Cleo automaticamente e a conversa entra em loop.
+              </p>
+            </div>
 
             <Button variant="outline" onClick={() => copy(fullMessage, "message")}
               className="rounded-xl border-primary/20 hover:bg-primary/5 hover:border-primary/40">

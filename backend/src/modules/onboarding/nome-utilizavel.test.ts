@@ -27,6 +27,25 @@ describe('nomeUtilizavel — guarda de placeholder do template', () => {
     expect(nomeUtilizavel(valor)).toBeUndefined();
   });
 
+  // FIX-015: o template passou a usar colchetes (`[seu nome]`) para deixar
+  // inequívoco o que substituir. Quem copiar o texto literal — com colchetes
+  // ou parênteses — não pode gravar o rótulo como dado.
+  it.each([
+    ['[seu nome]'],
+    ['[Seu Nome]'],
+    ['[seu negócio]'],
+    ['[serviços]'],
+    ['[serviços que oferece]'],
+    ['[horário]'],
+    ['[horário de atendimento]'],
+    ['(seu nome)'],
+    ['<seu nome>'],
+    [' [seu nome] '],
+  ])('rejeita o rótulo entre colchetes: %s', (valor) => {
+    expect(nomeUtilizavel(valor)).toBeUndefined();
+    expect(negocioUtilizavel(valor)).toBeUndefined();
+  });
+
   it.each([
     [''],
     ['   '],

@@ -32,7 +32,10 @@ export function ActivationContent() {
   const [isWaitingForActivation, setIsWaitingForActivation] = useState(false)
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
 
-  const activationMessage = `${activationCode} | Seu Nome | Seu Negócio | Serviços que oferece | Horário de atendimento`
+  // Template com colchetes (FIX-015): sem eles o comprador copiava o texto
+  // literal e gravava "Seu Nome" como nome do negócio — a Cleo então se
+  // apresentava como "assistente de Seu Nome".
+  const activationMessage = `${activationCode} | [seu nome] | [seu negócio] | [serviços que oferece] | [horário de atendimento]`
   const whatsappActivationLink = `https://wa.me/${SECRETARY_WHATSAPP_NUMBER}?text=${encodeURIComponent(activationMessage)}`
 
   useEffect(() => {

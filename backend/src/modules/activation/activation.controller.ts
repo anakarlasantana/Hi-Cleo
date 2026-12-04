@@ -28,7 +28,7 @@ activationRouter.post('/generate', async (req: Request, res: Response) => {
       expires_at: code.expires_at,
       instructions: {
         phone: process.env.SECRETARY_PHONE,
-        message_template: `${code.code} | Seu Nome | Seu Negócio | Serviços | Horário`,
+        message_template: `${code.code} | [seu nome] | [seu negócio] | [serviços] | [horário]`,
         example: `${code.code} | João Silva | Imobiliária Centro | Venda e aluguel | Seg-Sex 9h-18h`,
       },
     });
