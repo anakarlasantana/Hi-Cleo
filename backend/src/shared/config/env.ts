@@ -80,6 +80,19 @@ const envSchema = z.object({
   MONITOR_INSTANCE: z.string().default('secretary'),
   MONITOR_ADMIN_PHONE: z.string().min(10).optional(),
 
+  /**
+   * Token da página de conexão da Cleo (DEPLOY-007).
+   *
+   * POR QUE existe: conectar a instância `secretary` exigia `ssh -L 8080:...`
+   * + login no Evolution Manager. No caminho, a API Key foi copiada do `.env`
+   * local em vez do servidor e o IP do container mudava a cada recriação.
+   *
+   * Sem esta variável a rota simplesmente não existe (responde 404) — não há
+   * fallback permissivo. `min(32)` porque é um segredo, não uma senha curta.
+   * Gerar com: `openssl rand -hex 32`.
+   */
+  ADMIN_TOKEN: z.string().min(32).optional(),
+
   // Redis / Queue (BullMQ)
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),

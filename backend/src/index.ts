@@ -20,6 +20,7 @@ import { paymentRouter } from './modules/payment/payment.controller.js';
 import { paymentWebhookRouter } from './modules/payment/payment-webhook.controller.js';
 import { invitesRouter } from './modules/invites/invites.controller.js';
 import trialRouter from './modules/trial/trial.controller.js';
+import { adminRouter } from './modules/admin/admin.controller.js';
 import { startFollowUpCron } from './modules/follow-up/follow-up.cron.js';
 import { startConnectionMonitor } from './modules/connection-monitor/connection-monitor.cron.js';
 import { startContactMonitorCron } from './modules/contact-monitor/contact-monitor.cron.js';
@@ -107,6 +108,9 @@ app.use('/api/activation', apiRateLimit, activationRouter);
 app.use('/api/invites', apiRateLimit, invitesRouter);
 app.use('/api/cancellation', apiRateLimit, cancellationRouter);
 app.use('/api/trial', apiRateLimit, trialRouter);
+// DEPLOY-007: conexão da Cleo pela web. Tem rate limit próprio (adminRateLimit,
+// aplicado dentro do router) e responde 404 sem ADMIN_TOKEN válido.
+app.use('/api/admin', adminRouter);
 
 startFollowUpCron();
 startContactMonitorCron();

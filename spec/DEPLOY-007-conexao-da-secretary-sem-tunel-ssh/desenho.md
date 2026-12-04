@@ -119,3 +119,49 @@ Reutiliza o que já existe: `messages → getQrCode(instance)` e `getStatus(inst
 **Expor o Evolution Manager em `evo.hicleo.com.br`** com Basic Auth: zero código, mas o manager
 permite **criar, apagar e derrubar qualquer instância**, incluindo as de clientes pagantes. Uma
 credencial vazada ali é perda de dados de todos os clientes. Descartado.
+
+## Estado: implementado (05/12/2026)
+
+| Peça | Arquivo |
+| :--- | :--- |
+| Serviço (token, estado, QR) | `backend/src/modules/admin/admin.service.ts` |
+| Rotas `/api/admin/conectar/{estado,qr}` | `backend/src/modules/admin/admin.controller.ts` |
+| Rate limit 10/min | `adminRateLimit` em `shared/middleware/security.ts` |
+| Tela | `frontend/app/admin/conectar/` (+ `layout.tsx` com `noindex`) |
+| Flag | `ADMIN_TOKEN` (min 32, opcional) em `shared/config/env.ts` |
+
+### Decisões de implementação
+
+- **404, não 401/403.** Quem não tem o token não distingue a rota de uma
+  inexistente. O mesmo vale para o rate limit, que responde 404 ao estourar —
+  antes 429 já revelaria que existe algo ali.
+- **Uma instância, por construção.** Nenhum método público recebe nome de
+  instância; todos usam `env.MONITOR_INSTANCE`. `user-<id>` e `invite-*` são
+  inalcançáveis porque não há parâmetro, não porque uma validação de string os
+  bloqueia. Há teste que falha se alguém adicionar o parâmetro.
+- **Token por header, não por query.** Query entra em log de acesso e em
+  `Referer`. A página lê o token da URL (é um link de emergência) e o repassa no
+  header `X-Admin-Token`.
+- **Já conectado não busca QR.** A Evolution responderia 400 e poluiria o log a
+  cada 3 s de polling.
+- **Erro da Evolution não derruba a tela.** `getStatus` com exceção vira
+  `close`; `getQrCode` com exceção vira `qrCode: null` + `warn` **sem** o corpo
+  da resposta (que pode conter o QR).
+
+### Número exibido
+
+A tela mostra `SECRETARY_PHONE` como **número esperado**, não como confirmação:
+
+```ts
+numeroEsperado: env.SECRETARY_PHONE
+```
+
+A instância `secretary` não tem linha em `whatsapp_sessions` (não pertence a
+nenhum usuário, por desenho), então não há número pareado para ler. Chamar de
+"esperado" evita a leitura errada de que o sistema confirmou o pareamento.
+
+### Prova
+
+`admin.service.test.ts` — **18 testes**: token certo/errado/tamanho diferente/
+ausente; token nunca logado; instância sempre `MONITOR_INSTANCE`; conectado não
+busca QR; erro vira `close`; QR nunca em log nem em mensagem de erro.

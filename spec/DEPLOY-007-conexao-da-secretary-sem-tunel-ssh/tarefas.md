@@ -3,21 +3,21 @@
 > **Backlog.** Não bloqueia o go-live. Executar depois que o fluxo comercial estiver validado
 > (DEPLOY-006 concluído).
 
-- **T-1** -- escopo: `backend/src/modules/admin/admin.service.ts` (novo) -- fronteira: produto -- cobre: CA-4, CA-5 -- wave: 1
+- **T-1** -- escopo: `backend/src/modules/admin/admin.service.ts` (novo) -- fronteira: produto -- cobre: CA-4, CA-5 -- wave: 1 ✅
   (`validarToken` com `timingSafeEqual`; `estadoDaSecretary()` usando sempre `env.MONITOR_INSTANCE`;
   `qrDaSecretary()`; nenhum nome de instância entra por parâmetro)
 - **T-2** -- escopo: `backend/src/modules/admin/admin.controller.ts` (novo) -- fronteira: produto -- cobre: CA-1, CA-8
   -- wave: 2 (depende T-1) (`GET /admin/conectar`, `/admin/conectar/qr`; guard 404; rate limit 10/min;
   `Cache-Control: no-store`)
-- **T-3** -- escopo: `backend/src/index.ts` + `.env.example` -- fronteira: produto -- cobre: CA-1 -- wave: 2
+- **T-3** -- escopo: `backend/src/index.ts` + `.env.example` -- fronteira: produto -- cobre: CA-1 -- wave: 2 ✅
   (montar o router; documentar `ADMIN_TOKEN`)
 - **T-4** -- escopo: `frontend/app/admin/conectar/page.tsx` (novo) -- fronteira: produto -- cobre: CA-2, CA-3
   -- wave: 3 (depende T-2) (renderiza QR + estado; polling 3 s; para ao ficar `open`; mostra o número)
 - **T-5** -- escopo: `backend/src/modules/admin/*.test.ts` (novo) -- fronteira: teste -- cobre: CA-4, CA-5, CA-8
   -- wave: 1 (token errado/certo; recusa `user-*` e `invite-*` por construção; rate limit aplicado)
-- **T-6** -- escopo: log estruturado no webhook -- fronteira: produto -- cobre: CA-6, CA-7 -- wave: 2
+- **T-6** -- escopo: log estruturado no webhook -- fronteira: produto -- cobre: CA-6, CA-7 -- wave: 2 ✅
   (`connection.update` loga `instance`/`state`/`number`; garante que o QR nunca entra em log)
-- **T-7** -- escopo: `spec/DEPLOY-005/desenho.md` -- fronteira: doc -- cobre: — -- wave: 4
+- **T-7** -- escopo: `spec/DEPLOY-005/desenho.md` -- fronteira: doc -- cobre: — -- wave: 4 ✅
   (o runbook do túnel SSH passa a apontar esta spec como caminho preferido)
 
 ## Checklist de execução

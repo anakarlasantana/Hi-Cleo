@@ -42,7 +42,7 @@ Caddy 2.6.2 no host (:80/:443) · Affiliate em systemd (:3000)
 | 4 | [DEPLOY-004](DEPLOY-004-variaveis-de-ambiente-de-producao/requisito.md) — Variáveis de ambiente | `.env` em modo dev | 002, 003 |
 | 5 | [DEPLOY-005](DEPLOY-005-integracoes-mercado-pago-e-whatsapp/requisito.md) — Mercado Pago e WhatsApp | Public key vazia; instância `secretary` | 004 |
 | 6 | [DEPLOY-006](DEPLOY-006-go-live-e-validacao-ponta-a-ponta/requisito.md) — Go-live e validação | Provar a jornada completa | 005 |
-| — | [DEPLOY-007](DEPLOY-007-conexao-da-secretary-sem-tunel-ssh/requisito.md) — Conexão da `secretary` via admin | **backlog** — melhoria operacional, não bloqueia o go-live | 006 |
+| 7 | [DEPLOY-007](DEPLOY-007-conexao-da-secretary-sem-tunel-ssh/requisito.md) — Conexão da `secretary` sem túnel SSH | **corrigido** · `/admin/conectar` + 18 testes · 404 sem token validado em produção | 006 |
 | — | [DEPLOY-008](DEPLOY-008-ambiente-de-teste-mercado-pago/requisito.md) — Ambiente de teste do Mercado Pago | **em-revisao** — cartão de teste exige sandbox (`bin_not_found`) | 005 |
 
 ## Correções de bugs encontrados em teste real (FIX)

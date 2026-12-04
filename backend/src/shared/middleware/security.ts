@@ -60,6 +60,26 @@ export const paymentRateLimit = rateLimit({
   },
 });
 
+/**
+ * Rate limit da rota administrativa de conexão (DEPLOY-007, CA-8).
+ *
+ * Mais apertado que o global (10/min por IP): a rota devolve o QR da Cleo, que é
+ * um artefato de pareamento. Sem limite próprio ela vira alvo fácil de varredura
+ * de token.
+ */
+export const adminRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // 404, não 429: a existência da rota não deve ser revelada nem pelo limite.
+  message: { error: 'Not found' },
+  keyGenerator: (req: Request) => {
+    const forwardedIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim();
+    return ipKeyGenerator(forwardedIp || req.ip || 'unknown');
+  },
+});
+
 // --- Validação de origem interna (webhooks Docker) ---
 
 const DOCKER_INTERNAL_PREFIXES = ['172.', '10.', '192.168.', '127.0.0.1', '::1', '::ffff:172.'];

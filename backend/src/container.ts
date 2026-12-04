@@ -41,6 +41,7 @@ import { ContactMonitorService } from './modules/contact-monitor/contact-monitor
 import { PaymentService } from './modules/payment/payment.service.js';
 import { SubscriptionService } from './modules/subscription/subscription.service.js';
 import { InviteService } from './modules/invites/invites.service.js';
+import { AdminService } from './modules/admin/admin.service.js';
 
 // Adapters (Payment)
 import { MercadoPagoAdapter } from './modules/payment/mercadopago.adapter.js';
@@ -135,6 +136,9 @@ const subscriptionService = new SubscriptionService(subscriptionRepo);
 const inviteService = new InviteService(inviteRepo, planService, userRepo);
 const trialService = new TrialService(trialRepo, userRepo, activationService);
 
+// DEPLOY-007: conexão da Cleo pela web, sem túnel SSH.
+const adminService = new AdminService(messaging, logger);
+
 // Configurar dependências do webhook (referência circular resolvida aqui)
 paymentService.setWebhookDeps({ subscriptionService, activationService, userRepo, messaging, monitorInstance: env.MONITOR_INSTANCE });
 
@@ -192,6 +196,7 @@ export const container = {
   subscriptionService,
   inviteService,
   trialService,
+  adminService,
   mercadoPagoAdapter,
 
   queueService,

@@ -4,7 +4,7 @@ titulo: Conexao da instancia secretary sem tunel SSH
 persona: operadora
 prioridade: MEDIA
 origem: "02/12/2026 conectar a Cleo exigiu tunel SSH (ssh -L 8080:<ip-do-container>:8080) + login no Evolution Manager. No caminho, a API Key foi copiada do .env LOCAL do notebook (5e2d6157...) em vez do servidor (e5e292bb...), resultando em 'invalid credentials'. O IP do container (172.18.0.6) muda a cada recriacao, e o compose de producao nao publica a 8080. Nao existe nenhum caminho documentado no produto para o operador conectar a 'secretary'."
-estado: backlog
+estado: corrigido
 ---
 
 ## História
@@ -33,9 +33,14 @@ recuperar a sessão sem depender do meu notebook.
 
 ## Critérios de aceite
 
-- **CA-1** — `GET /admin/conectar` sem `ADMIN_TOKEN` válido shall responder **404** e não revelar a
-  existência da rota.
-  prova: `manual:curl -s -o /dev/null -w '%{http_code}' https://hicleo.com.br/admin/conectar` (404)
+- **CA-1** ✅ — A **API** (`GET /api/admin/conectar/*`) sem `ADMIN_TOKEN` valido shall responder
+  **404** e nao revelar a existencia da rota. Prova em producao (05/12/2026): sem header e com
+  token errado -> `404 {"error":"Not found"}`.
+  **Alcance ajustado:** a **pagina** `/admin/conectar` responde 200 porque e um shell de
+  cliente (Next.js). Validar o token no servidor da pagina exigiria o frontend conhecer o
+  `ADMIN_TOKEN` (que nao deve sair do backend) ou um `fetch` server-side para a API interna a
+  cada request. A barreira de acesso e a API, que e onde o segredo vive; o HTML da pagina nao
+  contem QR, token nem nome de chunk interno (verificado por `grep`).
 - **CA-2** — Com token válido, a página shall exibir o QR da instância `secretary`, renovando
   automaticamente enquanto o estado for `connecting`.
   prova: `manual:abrir /admin/conectar?token=... e ver o QR`
