@@ -15,6 +15,27 @@ import { businesses } from '../../shared/schema.js';
  * No LangGraph futuro, este service será substituído por um grafo compilado.
  * A lógica interna dos handlers migra 1:1 para nós do grafo.
  */
+
+/**
+ * Valores que o TEMPLATE de ativacao usa como exemplo e que NAO sao dado real.
+ *
+ * POR QUE: o template pede "ATIVAR-XXXX | Seu Nome | Seu Negocio | Servicos que
+ * oferece | Horario de atendimento". Quando a pessoa manda o texto como esta, o
+ * parser aceita "Seu Nome" como nome e a Cleo responde "Vi que seu nome e Seu
+ * Nome -- posso te chamar assim?". Em 04/12/2026 isso gravou
+ * `{"nome":"Seu Nome","servicos":"Servicos que oferece"}` no onboarding.
+ */
+const PLACEHOLDER_RE = /^(seu|sua)?\s*(nome|neg[oó]cio|servi[cç]os?(\s+que\s+oferece)?|hor[aá]rio(\s+de\s+atendimento)?|hor[aá]rio)\s*$/i;
+
+/** Nome utilizavel: nao vazio, nao placeholder, nao telefone. */
+export function nomeUtilizavel(valor?: string | null): string | undefined {
+  const v = (valor ?? "").trim();
+  if (!v) return undefined;
+  if (PLACEHOLDER_RE.test(v)) return undefined;
+  if (/^\+?\d[\d\s()-]*$/.test(v)) return undefined;
+  return v;
+}
+
 export class OnboardingService {
   constructor(
     private onboardingRepo: OnboardingRepository,
@@ -37,7 +58,7 @@ São só 5 perguntinhas — leva menos de 2 minutos! Pode responder por texto ou
 Vamos lá?`;
   }
 
-  async processMessage(userId: string, message: string): Promise<string> {
+  async processMessage(userId: string, message: string, pushName?: string): Promise<string> {
     const state = await this.onboardingRepo.getState(userId);
     if (!state) return 'Ops, algo deu errado aqui. Me manda uma mensagem de novo?';
 
@@ -51,7 +72,7 @@ Vamos lá?`;
 
     switch (state.step) {
       case 'awaiting_intro_confirmation':
-        return this.handleIntroConfirmation(userId, state);
+        return this.handleIntroConfirmation(userId, state, pushName);
       case 'confirm_name':
         return this.handleConfirmName(userId, state, message, nextAfter('business_type'));
       case 'business_type':
@@ -147,10 +168,15 @@ Antes disso: ${retry}`;
     return this.getNextStepMessage(nextStep, newData);
   }
 
-  private async handleIntroConfirmation(userId: string, state: OnboardingState): Promise<string> {
-    // Se já sabemos o nome (da ativação/perfil), confirmar em vez de perguntar do zero —
-    // perguntar "como posso te chamar?" logo após saudar a pessoa pelo nome soa robótico
-    const suggestedName = (state.data.nome || state.data.nome_confirmado || '').trim();
+  private async handleIntroConfirmation(userId: string, state: OnboardingState, pushName?: string): Promise<string> {
+    // Prioridade do nome: WhatsApp (pushName) > já confirmado > nome da ativação.
+    // `nomeUtilizavel` descarta placeholder do template ("Seu Nome") e telefone:
+    // em 04/12/2026 a Cleo respondeu "Vi que seu nome é Seu Nome".
+    const suggestedName =
+      nomeUtilizavel(pushName) ??
+      nomeUtilizavel(state.data.nome_confirmado) ??
+      nomeUtilizavel(state.data.nome) ??
+      '';
 
     if (suggestedName) {
       await this.onboardingRepo.updateStep(userId, 'confirm_name', state.data);
@@ -223,7 +249,14 @@ Antes disso: ${retry}`;
 
     await this.onboardingRepo.updateStep(userId, 'completed', state.data);
     await this.saveBusinessProfileAndRules(userId, state.data);
-    const connectUrl = `${env.SITE_URL}/conectar`;
+
+    // O link PRECISA carregar o código: /conectar sem `?code=` cai em
+    // "Código de ativação não encontrado" e o usuário não consegue escanear
+    // o QR. O código de ativação é a identidade dele nessa etapa.
+    const activationCode = await this.onboardingRepo.findActivationCodeByUser(userId);
+    const connectUrl = activationCode
+      ? `${env.SITE_URL}/conectar?code=${encodeURIComponent(activationCode)}`
+      : `${env.SITE_URL}/conectar`;
     const userName = state.data.nome_confirmado || 'parceiro(a)';
     return `Ótimo, ${userName}! Suas preferências estão salvas 👏
 

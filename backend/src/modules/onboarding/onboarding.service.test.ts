@@ -29,6 +29,10 @@ class InMemoryOnboardingRepository implements OnboardingRepository {
   }
 
   /** Nome do perfil — vazio por padrão nos testes (não há tabela users). */
+  async findActivationCodeByUser(): Promise<string | null> {
+    return null;
+  }
+
   async getUserDisplayName(_userId: string): Promise<string> {
     return this.displayName;
   }

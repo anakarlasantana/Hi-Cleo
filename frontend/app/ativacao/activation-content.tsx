@@ -15,9 +15,12 @@ import Link from "next/link"
 
 import { fetchActivationStatus } from "@/services/activation.service"
 import { validateActivationCode } from "@/lib/sanitize"
+import { secretaryPhone, secretaryPhoneDisplay } from "@/lib/secretary-phone"
 
-const SECRETARY_WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_SECRETARY_PHONE || "5548999999999"
-const FORMATTED_PHONE_NUMBER = "(48) 99999-9999"
+const SECRETARY_WHATSAPP_NUMBER = secretaryPhone() ?? ""
+// O número exibido vem do mesmo env do link — antes era "(48) 99999-9999"
+// hardcoded, então a tela mostrava um telefone que não existe.
+const FORMATTED_PHONE_NUMBER = secretaryPhoneDisplay() ?? ""
 const POLLING_INTERVAL_MS = 3000
 
 export function ActivationContent() {

@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { MessageCircle, HelpCircle } from "lucide-react"
+import { secretaryWhatsAppLink } from "@/lib/secretary-phone"
 
-const SECRETARY_PHONE = process.env.NEXT_PUBLIC_SECRETARY_PHONE || "5548999999999"
+const HELP_LINK = secretaryWhatsAppLink("Preciso de ajuda") ?? undefined
 
 interface Props {
   children: React.ReactNode
@@ -38,7 +39,7 @@ export function PageShell({ children, maxWidth = "3xl" }: Props) {
             <div className="flex items-center gap-4 text-sm">
               <Link href="/termos" className="text-muted-foreground hover:text-primary transition-colors">Termos</Link>
               <Link href="/termos" className="text-muted-foreground hover:text-primary transition-colors">Privacidade</Link>
-              <a href={`https://wa.me/${SECRETARY_PHONE}?text=Preciso%20de%20ajuda`} target="_blank" rel="noopener noreferrer"
+              <a href={HELP_LINK} target="_blank" rel="noopener noreferrer"
                 className="text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
                 <HelpCircle className="w-3 h-3" />Ajuda
               </a>

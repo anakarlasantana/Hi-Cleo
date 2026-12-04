@@ -10,4 +10,12 @@ export interface OnboardingRepository {
    * Retorna '' quando não há nome utilizável (ex: campo vazio ou só telefone).
    */
   getUserDisplayName(userId: string): Promise<string>;
+  /**
+   * Código de ativação mais recente do usuário, ou null.
+   *
+   * POR QUE: a mensagem final do onboarding manda o dono para /conectar, e
+   * /conectar SEM `?code=` responde "Código de ativação não encontrado" -- o
+   * usuário fica sem o QR e não consegue conectar o WhatsApp.
+   */
+  findActivationCodeByUser(userId: string): Promise<string | null>;
 }

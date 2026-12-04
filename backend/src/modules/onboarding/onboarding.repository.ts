@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { db } from '../../shared/config/database.js';
-import { onboardingStates, users } from '../../shared/schema.js';
+import { onboardingStates, users, activationCodes } from '../../shared/schema.js';
 import type { OnboardingRepository } from './onboarding.port.js';
 import type { OnboardingState, OnboardingStep } from '../../shared/types/index.js';
 
@@ -37,5 +37,23 @@ export class DrizzleOnboardingRepository implements OnboardingRepository {
     // Telefone não serve como nome de tratamento
     if (!name || /^\+?\d[\d\s-]*$/.test(name)) return '';
     return name;
+  }
+
+  /**
+   * Código de ativação mais recente do usuário.
+   *
+   * POR QUE: a mensagem final do onboarding manda o dono para /conectar, e
+   * /conectar SEM `?code=` responde "Código de ativação não encontrado" -- o
+   * usuário fica sem QR e não consegue conectar o WhatsApp.
+   */
+  async findActivationCodeByUser(userId: string): Promise<string | null> {
+    const [row] = await db
+      .select({ code: activationCodes.code })
+      .from(activationCodes)
+      .where(eq(activationCodes.userId, userId))
+      .orderBy(desc(activationCodes.createdAt))
+      .limit(1);
+
+    return row?.code ?? null;
   }
 }

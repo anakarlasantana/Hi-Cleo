@@ -10,6 +10,8 @@ export interface ConnectionMonitorDeps {
   adminPhone?: string;
   sessionRepo?: SessionRepository;
   userRepo?: { findById(id: string): Promise<{ id: string; phone: string | null; name: string | null } | null> };
+  /** Usado para montar o link de reconexao COM o codigo (ver connectUrl abaixo). */
+  activationCodeRepo?: { findByUserId(userId: string): Promise<{ code: string } | null> };
 }
 
 export interface ConnectionMonitorState {
@@ -131,7 +133,7 @@ export async function checkUserSession(
   log: any,
   session: { user_id: string; instance_name: string },
 ): Promise<void> {
-  const { messaging, instanceName, sessionRepo, userRepo } = deps;
+  const { messaging, instanceName, sessionRepo, userRepo, activationCodeRepo } = deps;
   if (!sessionRepo || !userRepo) return;
 
   try {
@@ -145,10 +147,17 @@ export async function checkUserSession(
 
     await sessionRepo.markDisconnected(session.instance_name);
 
+    // O link precisa do `?code=`: /conectar sem código mostra "Código de
+    // ativação não encontrado" e o usuário não chega ao QR para reconectar.
+    const activationCode = await activationCodeRepo?.findByUserId(session.user_id);
+    const connectUrl = activationCode
+      ? `${process.env.SITE_URL || ''}/conectar?code=${encodeURIComponent(activationCode.code)}`
+      : `${process.env.SITE_URL || ''}/conectar`;
+
     await messaging.sendText({
       instance: instanceName,
       to: user.phone,
-      text: `⚠️ *Atenção, ${user.name || 'parceiro(a)'}!*\n\nSua conexão com o WhatsApp caiu. Enquanto estiver desconectado(a), não consigo receber as mensagens dos seus clientes.\n\nNossa equipe já está ciente e trabalhando nisso. Se demorar, você pode reconectar manualmente pelo link:\n\n🔗 ${process.env.SITE_URL || ''}/conectar\n\nSe precisar de ajuda, entre em contato com o suporte. 🙏`,
+      text: `⚠️ *Atenção, ${user.name || 'parceiro(a)'}!*\n\nSua conexão com o WhatsApp caiu. Enquanto estiver desconectado(a), não consigo receber as mensagens dos seus clientes.\n\nNossa equipe já está ciente e trabalhando nisso. Se demorar, você pode reconectar manualmente pelo link:\n\n🔗 ${connectUrl}\n\nSe precisar de ajuda, entre em contato com o suporte. 🙏`,
     });
 
     log.warn({ userId: session.user_id, instance: session.instance_name }, 'sessão de usuário desconectada — notificação enviada');

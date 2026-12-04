@@ -69,7 +69,7 @@ export function createMessageProcessor(container: any, logger: Logger): MessageP
 
     try {
       if (isSecretaryInstance) {
-        await handleSecretaryMessage(container, phone, text, media, messageKey, webhookKey);
+        await handleSecretaryMessage(container, phone, text, pushName, media, messageKey, webhookKey);
       } else {
         await handleUserWhatsAppMessage(container, instance, phone, text, pushName, media, messageKey, webhookKey);
       }
@@ -179,7 +179,7 @@ async function conversationalOwnerReply(
   return stripThinkingTags(aiReply).slice(0, maxLength).trim();
 }
 
-async function handleSecretaryMessage(container: any, phone: string, text: string, media?: any, messageKey?: string, webhookKey?: { remoteJid: string; fromMe: boolean; id: string }): Promise<void> {
+async function handleSecretaryMessage(container: any, phone: string, text: string, pushName?: string, media?: any, messageKey?: string, webhookKey?: { remoteJid: string; fromMe: boolean; id: string }): Promise<void> {
   const { messaging, activationService, onboardingService, assistenteService, userRepo, termsConsentService, messageRepo, leadService, trialRepo } = container;
 
   /**
@@ -281,7 +281,7 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
       }
       messageText = transcribed;
     }
-    const response = await onboardingService.processMessage(user.id, messageText);
+    const response = await onboardingService.processMessage(user.id, messageText, pushName);
     await respond(response, ownerLead.id);
     return;
   }

@@ -8,11 +8,15 @@ import { applyPhoneMask } from "@/lib/masks"
 import { startTrial } from "@/services/trial.service"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
+import { secretaryPhone } from "@/lib/secretary-phone"
 
-const SECRETARY_PHONE = process.env.NEXT_PUBLIC_SECRETARY_PHONE || "5511999999999"
+// Sem env configurada devolve null e o CTA e omitido (antes havia um
+// numero hardcoded que nao existe).
+const SECRETARY_PHONE = secretaryPhone()
 
 function buildWhatsAppLink(code: string): string {
-  const phone = SECRETARY_PHONE.replace(/\D/g, "")
+  const phone = SECRETARY_PHONE
+  if (!phone) return ""
   const text = encodeURIComponent(code)
   return `https://wa.me/${phone}?text=${text}`
 }

@@ -1,6 +1,7 @@
 import { Clock, Smartphone, HelpCircle } from "lucide-react"
+import { secretaryWhatsAppLink } from "@/lib/secretary-phone"
 
-const SECRETARY_PHONE = process.env.NEXT_PUBLIC_SECRETARY_PHONE || "5548999999999"
+const HELP_LINK = secretaryWhatsAppLink("Preciso de ajuda")
 
 export function InfoBadges() {
   return (
@@ -13,11 +14,15 @@ export function InfoBadges() {
         <Smartphone className="w-5 h-5 text-primary flex-shrink-0" />
         <span className="text-sm text-muted-foreground">Não feche esta página</span>
       </div>
-      <a href={`https://wa.me/${SECRETARY_PHONE}?text=Preciso%20de%20ajuda`} target="_blank" rel="noopener noreferrer"
-        className="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3 hover:border-primary/30 transition-colors">
-        <HelpCircle className="w-5 h-5 text-primary flex-shrink-0" />
-        <span className="text-sm text-primary">Ajuda</span>
-      </a>
+      {/* Sem número configurado o bloco é omitido — antes aparecia um telefone
+          hardcoded que não existe. */}
+      {HELP_LINK && (
+        <a href={HELP_LINK} target="_blank" rel="noopener noreferrer"
+          className="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3 hover:border-primary/30 transition-colors">
+          <HelpCircle className="w-5 h-5 text-primary flex-shrink-0" />
+          <span className="text-sm text-primary">Ajuda</span>
+        </a>
+      )}
     </div>
   )
 }

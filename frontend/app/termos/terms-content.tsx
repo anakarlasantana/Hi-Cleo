@@ -1,4 +1,9 @@
+import { secretaryPhoneDisplay } from "@/lib/secretary-phone"
+
 export function TermsContent() {
+  // O telefone do DPO vem do env: antes era "(48) 99999-9999" hardcoded, ou
+  // seja, um documento legal apontava para um numero que nao existe.
+  const dpoPhone = secretaryPhoneDisplay()
   return (
     <>
       <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-2">
@@ -115,7 +120,7 @@ export function TermsContent() {
             <div className="mt-3 bg-muted rounded-lg p-4">
               <p className="text-foreground font-medium">Hi Cleo - Encarregado de Dados (DPO)</p>
               <p className="mt-1">E-mail: hicleo.app@gmail.com</p>
-              <p>WhatsApp: (48) 99999-9999</p>
+              {dpoPhone && <p>WhatsApp: {dpoPhone}</p>}
             </div>
           </div>
         </div>

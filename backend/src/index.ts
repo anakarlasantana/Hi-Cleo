@@ -114,6 +114,8 @@ if (env.CONNECTION_MONITOR_ENABLED === 'true') {
     adminPhone: env.MONITOR_ADMIN_PHONE,
     sessionRepo: container.sessionRepo,
     userRepo: container.userRepo,
+    // Necessário para montar o link de reconexão COM o código de ativação.
+    activationCodeRepo: container.activationRepo,
   });
 } else {
   console.log('[Cron] Connection monitor DESLIGADO (CONNECTION_MONITOR_ENABLED=false)');
