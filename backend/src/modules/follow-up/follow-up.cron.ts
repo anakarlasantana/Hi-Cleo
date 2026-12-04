@@ -14,6 +14,12 @@ export function startFollowUpCron(): void {
 
     try {
       const dueFollowUps = await followUpRepo.getDue();
+      // Contadores do ciclo: sem eles nao da para distinguir 'nao havia
+      // cliente' de 'o cron nao rodou' -- foi o que mascarou o BUG-012
+      // (follow_ups = 0 por semanas).
+      let leadsVarridos = 0;
+      let leadsQualificados = 0;
+      let alertasEnviados = 0;
 
       for (const followUp of dueFollowUps) {
         const user = await userRepo.findById(followUp.user_id);
@@ -35,8 +41,10 @@ export function startFollowUpCron(): void {
       for (const user of users) {
         if (!user.phone) continue;
 
+        leadsVarridos += 1;
         const staleLeads = await followUpRepo.checkStaleLeads(user.id, staleHours);
         if (staleLeads.length === 0) continue;
+        leadsQualificados += staleLeads.length;
 
         // Guard da janela de 24h do WhatsApp: fora dela a API oficial só aceita
         // template aprovado (texto livre é rejeitado e, em número não oficial, é
@@ -63,6 +71,7 @@ export function startFollowUpCron(): void {
             to: user.phone,
             text: `👋 O(a) *${staleLeads[0].name}* tá esperando retorno.\n\nQuer que eu lembre? Responda: "lembra do ${staleLeads[0].name} amanhã"`,
           });
+          alertasEnviados += 1;
         } else {
           const list = staleLeads.slice(0, 5).map((l) => `• *${l.name}*`).join('\n');
           await messaging.sendText({
@@ -70,8 +79,14 @@ export function startFollowUpCron(): void {
             to: user.phone,
             text: `👋 Você tem ${staleLeads.length} clientes esperando retorno:\n\n${list}\n\nQuer lembrar alguém? Responda: "lembra do [nome] amanhã"`,
           });
+          alertasEnviados += 1;
         }
       }
+
+      console.log(
+        `[Cron] follow-up: varri ${leadsVarridos} dono(s), ${leadsQualificados} lead(s) qualificado(s), ` +
+          `${alertasEnviados} alerta(s) enviado(s), ${dueFollowUps.length} lembrete(s) agendado(s)`,
+      );
     } catch (error) {
       console.error('[Cron] Erro:', error);
     }
