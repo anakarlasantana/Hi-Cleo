@@ -32,7 +32,9 @@ export function nomeUtilizavel(valor?: string | null): string | undefined {
   const v = (valor ?? "").trim();
   if (!v) return undefined;
   if (PLACEHOLDER_RE.test(v)) return undefined;
-  if (/^\+?\d[\d\s()-]*$/.test(v)) return undefined;
+  // Telefone: aceita começar com +, dígito ou '(' — '(11) 99999-9999' passava
+  // pelo padrão anterior (que exigia dígito inicial) e virava 'nome'.
+  if (/^\+?\(?\d[\d\s()-]*$/.test(v)) return undefined;
   return v;
 }
 

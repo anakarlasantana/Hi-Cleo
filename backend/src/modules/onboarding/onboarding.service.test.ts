@@ -28,9 +28,11 @@ class InMemoryOnboardingRepository implements OnboardingRepository {
     });
   }
 
-  /** Nome do perfil — vazio por padrão nos testes (não há tabela users). */
+  /** Código de ativação devolvido pelo repo (FIX-002: link precisa dele). */
+  activationCode: string | null = null;
+
   async findActivationCodeByUser(): Promise<string | null> {
-    return null;
+    return this.activationCode;
   }
 
   async getUserDisplayName(_userId: string): Promise<string> {
@@ -241,6 +243,35 @@ describe('OnboardingService', () => {
       expect(response).toContain('posso te chamar assim');
     });
 
+    it('usa o pushName do WhatsApp em vez do placeholder da ativacao', async () => {
+      // FIX-003: em 04/12/2026 a Cleo respondeu "Vi que seu nome e Seu Nome".
+      // O pushName (perfil do WhatsApp) e a melhor sugestao disponivel e ja
+      // chegava no webhook -- so nao era repassado ao onboarding.
+      onboardingRepo.seed('user-1', {
+        id: 'state-1', user_id: 'user-1', step: 'awaiting_intro_confirmation',
+        data: { nome: 'Seu Nome', negocio: 'Seu Negocio' },
+        updated_at: '2025-01-01T00:00:00Z',
+      });
+
+      const response = await service.processMessage('user-1', 'bora', 'Ana Karla');
+
+      expect(response).toContain('Ana Karla');
+      expect(response).not.toContain('Seu Nome');
+    });
+
+    it('nao confirma placeholder como nome — pergunta em vez disso', async () => {
+      onboardingRepo.seed('user-1', {
+        id: 'state-1', user_id: 'user-1', step: 'awaiting_intro_confirmation',
+        data: { nome: 'Seu Nome' },
+        updated_at: '2025-01-01T00:00:00Z',
+      });
+
+      const response = await service.processMessage('user-1', 'bora');
+
+      expect(response).not.toContain('Seu Nome');
+      expect(response).toContain('como posso te chamar');
+    });
+
     it('confirms suggested name on affirmation and advances', async () => {
       onboardingRepo.seed('user-1', {
         id: 'state-1', user_id: 'user-1', step: 'confirm_name',
@@ -402,10 +433,14 @@ describe('OnboardingService', () => {
         updated_at: '2025-01-01T00:00:00Z',
       });
 
+      onboardingRepo.activationCode = 'ATIVAR-TESTE';
       const response = await service.processMessage('user-1', 'ok');
 
       expect(response).toContain('salvas');
       expect(response).toContain('/conectar');
+      // FIX-002: sem `?code=` o usuário cai em "Código de ativação não encontrado"
+      // e nunca chega ao QR.
+      expect(response).toContain('/conectar?code=');
       expect(response).toContain('Dispositivos Vinculados');
       const state = await onboardingRepo.getState('user-1');
       expect(state?.step).toBe('completed');
