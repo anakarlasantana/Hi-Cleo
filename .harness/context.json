@@ -66,7 +66,14 @@
         "@modelcontextprotocol/server-filesystem",
         "/home/sn-387116/Documents/hi-cleo"
       ],
-      "autoApprove": ["read_file", "read_multiple_files", "list_directory", "directory_tree", "search_files", "get_file_info"]
+      // Leitura: livre. Escrita: explicita (necessaria para `ai code`).
+      // Para bloquear escrita por completo, remova write_file/edit_file desta lista.
+      "autoApprove": [
+        "read_file", "read_text_file", "read_multiple_files",
+        "list_directory", "directory_tree", "list_allowed_directories",
+        "search_files", "get_file_info",
+        "write_file", "edit_file", "create_directory"
+      ]
     },
     // git: status/diff/log/blame para os stages sync, review e rework.
     // O servidor recebe o diretório via GIT_BASE_DIR (não por argumento) e
@@ -79,7 +86,12 @@
         "NODE_ENV": "production",
         "MCP_LOG_LEVEL": "error"
       },
-      "autoApprove": ["git_status", "git_diff", "git_log", "git_show", "git_branch", "git_blame"]
+      // Somente leitura. Operacoes destrutivas (reset/clean/checkout/push/merge)
+      // ficam de fora de proposito: sem aprovacao, o harness as bloqueia.
+      "autoApprove": [
+        "git_status", "git_diff", "git_log", "git_show", "git_branch",
+        "git_blame", "git_fetch", "git_remote", "git_config_get"
+      ]
     }
     // Postgres local: só habilite quando o Docker do banco estiver exposto em
     // localhost:5432. Confira antes com `docker compose ps`.
