@@ -50,6 +50,17 @@ Foi a confusão entre estes dois que gerou os erros registrados em `.harness/ins
 usa `scripts/dev.sh` (que passa `--env-file .env.local`): rodar `docker compose`
 na mão no notebook lê o `.env`, que é o de produção.
 
+**Ao migrar uma máquina de dev:** não apague o `.env` que já existe — renomeie
+para guardar as credenciais que estavam lá:
+
+```bash
+mv .env .env.production.bak && chmod 600 .env.production.bak
+```
+
+O `.env.production.bak` é gitignored. Depois disso a máquina não tem `.env`, e
+um `docker compose` executado por engano não encontra arquivo de produção para
+ler — falha em vez de misturar ambientes.
+
 ### Regras que não se negociam
 
 - **Não deployar para testar.** Se falta condição para validar local (ex.:

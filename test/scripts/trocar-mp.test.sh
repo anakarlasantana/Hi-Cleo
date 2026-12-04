@@ -138,6 +138,22 @@ else
   falha "status não identificou o ambiente"
 fi
 
+# ─── Placeholder não é "sandbox ativo" ───────────────────────────────────────
+#
+# Regressão real: o .env.local nasce com `TEST-SUBSTITUA-...` para satisfazer o
+# `z.string().min(1)` do schema sem guardar credencial. O `detectar()` casava
+# `TEST-*` e anunciava "SANDBOX ATIVO" para um arquivo sem credencial nenhuma —
+# o operador acharia que estava configurado.
+reset_fixtures
+sed -i 's|^MERCADO_PAGO_ACCESS_TOKEN=.*|MERCADO_PAGO_ACCESS_TOKEN=TEST-SUBSTITUA-pelo-token-de-SANDBOX|' "$TMP/.env"
+ph_out="$(rodar status 2>&1)"
+if printf '%s' "$ph_out" | grep -q 'PLACEHOLDER' &&
+   ! printf '%s' "$ph_out" | grep -q 'SANDBOX ATIVO'; then
+  ok "placeholder é identificado como PLACEHOLDER, não como sandbox ativo"
+else
+  falha "placeholder confundido com sandbox ativo"
+fi
+
 # ─── CA-8: volta para produção ───────────────────────────────────────────────
 if rodar production >/dev/null 2>&1 &&
    grep -q '^MERCADO_PAGO_ACCESS_TOKEN=APP_USR-producao-token' "$TMP/.env" &&

@@ -185,11 +185,18 @@ Backend disponível em http://localhost:3001.
 
 ```bash
 npm install
-cp ../.env.example ../.env  # ou use o symlink existente
+# O backend valida o env no boot (zod). Aponte para o arquivo do AMBIENTE LOCAL:
+set -a && . ../.env.local && set +a   # carrega no shell antes do tsx
 npm run dev
 ```
 
 Precisa de Redis e Evolution API rodando separadamente.
+
+> `dotenv` (usado por `src/shared/config/env.ts`) lê `.env` do **diretório de
+> trabalho** — rodando de `backend/`, ele procuraria `backend/.env`. Como o
+> arquivo de ambiente vive na raiz, o caminho suportado fora do Docker é
+> carregar no shell (`set -a && . ../.env.local`). O caminho recomendado segue
+> sendo Docker: `bash scripts/dev.sh up -d backend`.
 
 ---
 

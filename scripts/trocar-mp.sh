@@ -21,9 +21,21 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_DIR"
 
-# ENV_FILE é sobrescrevível para permitir teste automatizado sem tocar no .env
-# real do repositório (ver test/scripts/trocar-mp.test.sh).
-ENV_FILE="${ENV_FILE:-.env}"
+# Qual arquivo de ambiente alterar.
+#
+# São DOIS ambientes (ver .env.example):
+#   .env.local -> desenvolvimento (sua máquina)
+#   .env       -> produção (servidor)
+#
+# Padrão: .env.local quando existir; senão .env. Assim o script faz a coisa
+# certa nos dois lugares sem precisar de flag — e, no servidor, onde não há
+# .env.local, continua usando .env.
+#
+# ENV_FILE continua sobrescrevível para o teste automatizado
+# (ver test/scripts/trocar-mp.test.sh).
+if [ -z "${ENV_FILE:-}" ]; then
+  if [ -f .env.local ]; then ENV_FILE=".env.local"; else ENV_FILE=".env"; fi
+fi
 ENV_DIR="$(dirname "$ENV_FILE")"
 VARS=(MERCADO_PAGO_ACCESS_TOKEN MERCADO_PAGO_WEBHOOK_SECRET NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY)
 
@@ -38,6 +50,11 @@ detectar() {
 
   if [ -z "$tok" ]; then
     echo "VAZIO"
+  elif [[ "$tok" == TEST-SUBSTITUA* ]] || [[ "$tok" == *SUBSTITUA* ]]; then
+    # Placeholder do template: ainda não é sandbox nem produção. Sem este caso o
+    # `TEST-...` caía no ramo abaixo e o `status` anunciava "SANDBOX ATIVO" para
+    # um arquivo que não tem credencial nenhuma.
+    echo "PLACEHOLDER"
   elif [[ "$tok" == TEST-* ]]; then
     echo "SANDBOX"          # token de teste do tipo TEST-...
   elif [[ "$tok" == APP_USR-* ]]; then
@@ -52,7 +69,7 @@ detectar() {
 
 case "${1:-status}" in
   status)
-    [ -f "$ENV_FILE" ] || fail ".env não encontrado ($ENV_FILE)"
+    [ -f "$ENV_FILE" ] || fail "arquivo de ambiente não encontrado: $ENV_FILE"
     log "Ambiente do Mercado Pago"
     amb=$(detectar)
     echo "  detectado : $amb"
@@ -62,6 +79,15 @@ case "${1:-status}" in
     echo ""
     if [ "$amb" = "SANDBOX" ]; then
       warn "SANDBOX ATIVO — NÃO VENDA NESTE ESTADO (pagamento real não processa)"
+    fi
+    if [ "$amb" = "PLACEHOLDER" ]; then
+      warn "credenciais são PLACEHOLDER — NENHUM pagamento funciona."
+      echo "     Preencha com as de SANDBOX (app de teste do MP) e rode:"
+      echo "       bash scripts/trocar-mp.sh sandbox"
+      echo "     Ver docs/tecnico/credenciais-teste-mercadopago.md (DEPLOY-008)."
+    fi
+    if [ "$amb" = "VAZIO" ]; then
+      warn "credenciais do Mercado Pago estão VAZIAS — o backend não sobe assim."
     fi
     ;;
 
