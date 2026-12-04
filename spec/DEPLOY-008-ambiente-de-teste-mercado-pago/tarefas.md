@@ -1,20 +1,20 @@
 # Tarefas -- DEPLOY-008
 
-- **T-1** -- escopo: `scripts/trocar-mp.sh` (novo) -- fronteira: produto -- cobre: CA-1, CA-2, CA-3, CA-6 -- wave: 1
+- **T-1** ✅ -- escopo: `scripts/trocar-mp.sh` (novo) -- fronteira: produto -- cobre: CA-1, CA-2, CA-3, CA-6 -- wave: 1
   (`status`/`sandbox`/`production`; backup `.env.creds.*`; troca das 3 juntas; `--force` para sandbox com NODE_ENV=production)
-- **T-2** -- escopo: `.gitignore` -- fronteira: infra -- cobre: CA-1 -- wave: 1
+- **T-2** ✅ -- escopo: `.gitignore` -- fronteira: infra -- cobre: CA-1 -- wave: 1
   (garantir que `.env.mp.*` e `.env.creds.*` são ignorados)
-- **T-3** -- escopo: `docs/tecnico/credenciais-teste-mercadopago.md` -- fronteira: doc -- cobre: CA-7 -- wave: 1
+- **T-3** ✅ -- escopo: `docs/tecnico/credenciais-teste-mercadopago.md` -- fronteira: doc -- cobre: CA-7 -- wave: 1
   (contas de teste reais: seller/buyer/comprador2; explicação do `bin_not_found`)
-- **T-4** -- escopo: `test/scripts/trocar-mp.test.sh` (novo) -- fronteira: teste -- cobre: CA-1, CA-2, CA-6 -- wave: 1
+- **T-4** ✅ -- escopo: `test/scripts/trocar-mp.test.sh` (novo) -- fronteira: teste -- cobre: CA-1, CA-2, CA-6 -- wave: 1
   (backup criado; 3 variáveis trocadas; recusa sandbox sem --force; `.env` ausente)
-- **T-5** -- escopo: validação de cartão aprovado -- fronteira: teste -- cobre: CA-4 -- wave: 2 (depende T-1)
+- **T-5** ⏳ -- escopo: validação de cartão aprovado -- fronteira: teste -- cobre: CA-4 -- wave: 2 (depende T-1)
   (sandbox + `5480 8328 0103 3311` + titular `APRO` + email `@testuser.com` → `processed`)
-- **T-6** -- escopo: validação de cartão recusado -- fronteira: teste -- cobre: CA-5 -- wave: 2 (depende T-1)
+- **T-6** ⏳ -- escopo: validação de cartão recusado -- fronteira: teste -- cobre: CA-5 -- wave: 2 (depende T-1)
   (titular `OTHE` → `rejected`, sem `activation_code`)
-- **T-7** -- escopo: retorno para produção -- fronteira: teste -- cobre: CA-8 -- wave: 3 (depende T-5, T-6)
+- **T-7** ⏳ -- escopo: retorno para produção -- fronteira: teste -- cobre: CA-8 -- wave: 3 (depende T-5, T-6)
   (`production`; rebuild; `GET /users/me` → user_id de produção)
-- **T-8** -- escopo: `.env.mp.sandbox` e `.env.mp.production` (locais, gitignored) -- fronteira: infra -- cobre: CA-2 -- wave: 1
+- **T-8** ⏳ -- escopo: `.env.mp.sandbox` e `.env.mp.production` (locais, gitignored) -- fronteira: infra -- cobre: CA-2 -- wave: 1
   (criar a partir de `docs/tecnico/credenciais-teste-mercadopago.md`; não versionar)
 
 ## Checklist de execução
@@ -62,3 +62,12 @@ docker exec hicleo-backend node -e \
 - [ ] Volta para produção com `user_id 3464172051`
 - [ ] `.env.mp.*` e `.env.creds.*` **fora** do git
 - [ ] `docs/tecnico/credenciais-teste-mercadopago.md` com as contas reais
+
+## Rodar o teste do script
+
+```bash
+bash test/scripts/trocar-mp.test.sh     # 10/10, roda em diretorio temporario
+```
+
+Nao toca no `.env` real: o script respeita `ENV_FILE`, e backup + `.env.mp.*`
+ficam ao lado dele.

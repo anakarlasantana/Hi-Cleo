@@ -21,7 +21,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_DIR"
 
-ENV_FILE=".env"
+# ENV_FILE é sobrescrevível para permitir teste automatizado sem tocar no .env
+# real do repositório (ver test/scripts/trocar-mp.test.sh).
+ENV_FILE="${ENV_FILE:-.env}"
+ENV_DIR="$(dirname "$ENV_FILE")"
 VARS=(MERCADO_PAGO_ACCESS_TOKEN MERCADO_PAGO_WEBHOOK_SECRET NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY)
 
 log()  { echo -e "\n\033[1;32m$*\033[0m"; }
@@ -49,6 +52,7 @@ detectar() {
 
 case "${1:-status}" in
   status)
+    [ -f "$ENV_FILE" ] || fail ".env não encontrado ($ENV_FILE)"
     log "Ambiente do Mercado Pago"
     amb=$(detectar)
     echo "  detectado : $amb"
@@ -71,11 +75,14 @@ case "${1:-status}" in
     fi
 
     CARIMBO=$(date +%Y%m%d-%H%M%S)
-    BACKUP=".env.creds.$(detectar | tr '[:upper:]' '[:lower:]').$CARIMBO"
+    # Backup ao lado do arquivo que ele protege — assim o teste roda em tmp.
+    BACKUP="$ENV_DIR/.env.creds.$(detectar | tr '[:upper:]' '[:lower:]').$CARIMBO"
     cp "$ENV_FILE" "$BACKUP"
     log "Credenciais atuais guardadas em $BACKUP"
 
-    CREDS=".env.mp.$([ "$ALVO" = "SANDBOX" ] && echo sandbox || echo production)"
+    # Credenciais ao lado do ENV_FILE (mesmo motivo do backup): permite testar
+    # sem risco de sobrescrever os arquivos reais do operador.
+    CREDS="$ENV_DIR/.env.mp.$([ "$ALVO" = "SANDBOX" ] && echo sandbox || echo production)"
     [ -f "$CREDS" ] || fail "arquivo $CREDS não existe. Crie com as 3 variáveis do ambiente $ALVO (ver docs/tecnico/credenciais-teste-mercadopago.md)"
 
     # Aplica as 3 juntas (CA-2)
@@ -85,9 +92,19 @@ case "${1:-status}" in
       sed -i "s|^${v}=.*|${v}=${novo}|" "$ENV_FILE"
     done
 
-    # Marcador de ambiente (o APP_USR- não distingue sozinho)
+    # Marcador de ambiente.
+    #
+    # POR QUE: o prefixo da chave não distingue — uma aplicação de TESTE também
+    # emite `APP_USR-`. Para o backend/CLI o marcador em comentário basta, mas o
+    # FRONTEND precisa de uma variável real (build-time) para mostrar o aviso no
+    # checkout (DEPLOY-008 CA-3). Por isso gravamos as duas formas:
+    #   - `# MP_AMBIENTE=...`   → legível por humano e pelo `status` deste script
+    #   - `NEXT_PUBLIC_MP_AMBIENTE=...` → lida pelo Next no build
+    AMBIENTE_ALVO=$([ "$ALVO" = "SANDBOX" ] && echo sandbox || echo production)
     sed -i '/^# MP_AMBIENTE=/d' "$ENV_FILE"
-    echo "# MP_AMBIENTE=$([ "$ALVO" = "SANDBOX" ] && echo sandbox || echo production)" >> "$ENV_FILE"
+    sed -i '/^NEXT_PUBLIC_MP_AMBIENTE=/d' "$ENV_FILE"
+    echo "# MP_AMBIENTE=$AMBIENTE_ALVO" >> "$ENV_FILE"
+    echo "NEXT_PUBLIC_MP_AMBIENTE=$AMBIENTE_ALVO" >> "$ENV_FILE"
 
     log "Credenciais de $ALVO aplicadas"
 

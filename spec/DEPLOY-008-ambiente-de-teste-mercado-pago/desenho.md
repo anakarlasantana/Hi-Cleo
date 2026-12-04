@@ -98,3 +98,57 @@ Sem o marcador, `detectar()` assume `PRODUCAO` — o padrão seguro.
 | Perder as credenciais de produção | backup automático `.env.creds.*`; CA-1 |
 | `.env.mp.*` commitado por engano | `.gitignore` cobre `.env*` (conferir no T-1) |
 | Cartão de teste "funcionar" em produção por acidente | impossível: `bin_not_found` |
+
+## Estado (05/12/2026) — o que faltava e por que
+
+| CA | Estado |
+| :--- | :--- |
+| CA-1 script alterna ambientes | ✅ `scripts/trocar-mp.sh` (status/sandbox/production) |
+| CA-2 as 3 chaves juntas | ✅ provado por teste |
+| CA-3 aviso no `/checkout` | ✅ implementado nesta rodada |
+| CA-6 recusa sandbox em produção | ✅ `--force` para intencional |
+| CA-7 contas de teste documentadas | ✅ `docs/tecnico/credenciais-teste-mercadopago.md` |
+| CA-4/CA-5 cartão aprovado/recusado | ⏳ exigem sandbox ativo + chamada real ao MP |
+| CA-8 volta para produção | ✅ provado por teste (script); rebuild é passo manual |
+
+### O problema do CA-3 que o script não resolvia
+
+O aviso precisa que o frontend **saiba** em que ambiente está. Duas tentativas
+não servem:
+
+| Ideia | Por que não |
+| :--- | :--- |
+| Olhar o prefixo da Public Key | aplicação de TESTE também emite `APP_USR-` |
+| Ler `# MP_AMBIENTE` do `.env` | é **comentário** — o Next não enxerga |
+
+Decisão: o script passa a gravar **duas** linhas, com papéis diferentes:
+
+```
+# MP_AMBIENTE=sandbox            <- humano e o proprio script (status)
+NEXT_PUBLIC_MP_AMBIENTE=sandbox  <- build-time, lido pelo checkout
+```
+
+O checkout compara com `"sandbox"` e mostra um aviso vermelho. É build-time
+igual à Public Key — e trocar de ambiente **já** exige rebuild (o próprio script
+avisa).
+
+### Teste do script (T-4)
+
+`test/scripts/trocar-mp.test.sh` — **10 casos**, rodando em diretório temporário:
+
+```
+bash test/scripts/trocar-mp.test.sh     # 10/10
+```
+
+Para isso o script passou a respeitar `ENV_FILE`, e backup + arquivos de
+credencial ficam **ao lado** dele (antes eram fixos no diretório do projeto, o
+que fazia o teste escrever no repositório e arriscava sobrescrever as credenciais
+reais do operador).
+
+Dois defeitos encontrados pelo teste:
+
+1. **`status` sem `.env`** não falhava — imprimia `ACCESS_TOKEN=...` de um arquivo
+   inexistente. Agora falha com caminho explícito.
+2. **`grep -q` + `pipefail`**: o `grep -q` fecha o pipe ao achar o match, o `bash`
+   do script recebe SIGPIPE (141) e a pipeline inteira “falha” com o conteúdo
+   correto. O teste captura a saída antes de filtrar.

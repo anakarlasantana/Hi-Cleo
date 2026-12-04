@@ -21,6 +21,14 @@ import {
 } from "@/services/payment.service"
 import { fetchAvailablePlans } from "@/services/plans.service"
 
+/**
+ * DEPLOY-008: marcador gravado por `scripts/trocar-mp.sh`.
+ *
+ * Não dá para inferir pelo prefixo da Public Key — uma aplicação de TESTE também
+ * emite `APP_USR-`. É build-time, igual à própria Public Key.
+ */
+const IS_SANDBOX_MP = (process.env.NEXT_PUBLIC_MP_AMBIENTE || "production") === "sandbox"
+
 export function CheckoutContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -240,6 +248,28 @@ export function CheckoutContent() {
             <p className="text-sm text-amber-800/90 dark:text-amber-200/80 mt-1">
               Estamos ajustando o serviço e voltamos em breve. Os planos abaixo
               continuam disponíveis para consulta.
+            </p>
+          </div>
+        )}
+
+        {/*
+          DEPLOY-008 CA-3 — aviso de ambiente de teste.
+          A chave de uma aplicação de TESTE também pode ter prefixo APP_USR-,
+          então o único sinal confiável é o marcador que o `scripts/trocar-mp.sh`
+          grava no .env no momento da troca. É build-time: trocar de ambiente já
+          exige rebuild do frontend (a Public Key é build-time também).
+          Sem este aviso, alguém testa em sandbox e conclui que "o cartão não
+          funciona em produção" — foi o BUG-001.
+        */}
+        {IS_SANDBOX_MP && (
+          <div className="max-w-2xl w-full mb-6 rounded-xl border-2 border-rose-400 bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 p-4 text-center">
+            <p className="font-bold text-rose-700 dark:text-rose-300">
+              AMBIENTE DE TESTE — nenhum pagamento real será processado
+            </p>
+            <p className="text-sm text-rose-700/90 dark:text-rose-300/80 mt-1">
+              Use apenas cartões de teste (titular <strong>APRO</strong> ou{" "}
+              <strong>OTHE</strong>) e e-mail <strong>@testuser.com</strong>.
+              Para voltar a vender: <code className="font-mono">bash scripts/trocar-mp.sh production</code>.
             </p>
           </div>
         )}
