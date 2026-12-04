@@ -151,8 +151,32 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
 function normalizarMensagens(data: WebhookPayload['data']): MensagemEvolution[] {
   if (!data) return [];
   if (Array.isArray(data.messages)) return data.messages.filter(Boolean);
-  if (data.key) return [data as unknown as MensagemEvolution];
+  if (isMensagemEvolution(data)) return [data];
   return [];
+}
+
+/**
+ * Guarda de forma para o payload legado (objeto único, sem `messages[]`).
+ *
+ * POR QUE: antes era `data as unknown as MensagemEvolution` — qualquer objeto
+ * com `key` passava, mesmo sem `remoteJid`/`fromMe`/`id`. Um payload malformado
+ * seguia até o processor e quebrava lá dentro, longe da causa (a mesma classe
+ * do BUG-003/004). Aqui ele é descartado na borda, com o log do chamador.
+ */
+export function isMensagemEvolution(value: unknown): value is MensagemEvolution {
+  if (!value || typeof value !== 'object') return false;
+
+  const { key } = value as { key?: unknown };
+  if (!key || typeof key !== 'object') return false;
+
+  const k = key as Record<string, unknown>;
+  return (
+    typeof k.remoteJid === 'string' &&
+    k.remoteJid.length > 0 &&
+    typeof k.fromMe === 'boolean' &&
+    typeof k.id === 'string' &&
+    k.id.length > 0
+  );
 }
 
 /**
@@ -236,10 +260,29 @@ async function processarMensagemRecebida(
  * Estados da Evolution: `open` (conectado), `connecting` (QR aguardando leitura)
  * e `close` (desconectado/logout).
  */
+/**
+ * Estado de conexão do payload `connection.update`.
+ *
+ * A Evolution pode mandar no root (`state`) ou dentro de `data.state`. Antes
+ * havia `payload.data as unknown as { state?: string }` — um assert que passava
+ * qualquer coisa e não checava o tipo do valor. Agora o valor só é aceito se for
+ * string de fato; o resto é `undefined` e o chamador simplesmente ignora.
+ */
+function estadoDaConexao(payload: WebhookPayload): string | undefined {
+  if (typeof payload.state === 'string' && payload.state.length > 0) {
+    return payload.state;
+  }
+
+  const data = payload.data;
+  if (!data || typeof data !== 'object' || !('state' in data)) return undefined;
+
+  const state = (data as { state?: unknown }).state;
+  return typeof state === 'string' && state.length > 0 ? state : undefined;
+}
+
 async function handleConnectionUpdate(payload: WebhookPayload): Promise<void> {
   const instanceName = payload.instance;
-  // A Evolution pode enviar o estado no root (`state`) ou dentro de `data`.
-  const state = payload.state ?? (payload.data as unknown as { state?: string } | undefined)?.state;
+  const state = estadoDaConexao(payload);
 
   if (!instanceName || !state) return;
 

@@ -280,7 +280,7 @@ não é lista de cliente).
 
 ## BUG-014 · 12 casts `as unknown as` restantes no backend
 
-**Status:** aberto — levantado na revisão do FIX-001.
+**Status:** **CORRIGIDO** em 05/12/2026 — todos os mappers explícitos; `grep 'as unknown as'` fora de comentários e testes = **0**. Três campos `text` passaram a ser validados (`step`, `status`, `data`). Ver `spec/FIX-007`.
 
 ```
 cancellation.repository.ts → 5  (Cancellation, UserSubscription)

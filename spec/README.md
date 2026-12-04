@@ -58,7 +58,7 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 | [FIX-004](FIX-004-credencial-groq-invalida/requisito.md) | Fallback de IA com chave inválida e invisível até falhar | **corrigido** (health) · chave é ação do operador |
 | [FIX-005](FIX-005-follow-up-nao-acompanha-clientes/requisito.md) | Follow-up nunca acompanha clientes (`follow_ups = 0`) — `NULL < timestamp` e cast camelCase | **corrigido** · log `varri N, M qualificado(s)` |
 | [FIX-006](FIX-006-dono-nao-e-lead/requisito.md) | O dono virava lead dele mesmo e entrava em "sem resposta" | **corrigido** · 5 listagens filtradas |
-| [FIX-007](FIX-007-casts-camelcase-restantes/requisito.md) | 12 casts `as unknown as` restantes (cancellation, invites, rules, onboarding, webhooks) | **parcial** — `messages` corrigido (4 casts); 8 pendentes |
+| [FIX-007](FIX-007-casts-camelcase-restantes/requisito.md) | 16 casts `as unknown as` nos repositories (cancellation, invites, rules, onboarding, webhooks) | **corrigido** · 0 casts restantes · 22 testes |
 | [FIX-008](FIX-008-negocio-gravado-errado/requisito.md) | Onboarding gravava `name`/`type`/`services` com o mesmo texto | **corrigido** |
 | [FIX-009](FIX-009-sessao-dessincronizada/requisito.md) | Sessão `disconnected` no banco x `open` na Evolution — atendimento cai em silêncio | **corrigido** · reconciliação bidirecional |
 | [FIX-010](FIX-010-descarte-silencioso-de-mensagem/requisito.md) | `if (!session) return` descartava sem nenhum rastro no log | **corrigido** |

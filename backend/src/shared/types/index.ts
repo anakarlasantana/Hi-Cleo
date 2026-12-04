@@ -4,17 +4,28 @@ export type SessionStatus = 'active' | 'disconnected' | 'pending';
 export type MessageDirection = 'inbound' | 'outbound';
 export type FollowUpStatus = 'pending' | 'sent' | 'cancelled';
 
-export type OnboardingStep =
-  | 'awaiting_activation'
-  | 'awaiting_intro_confirmation'
-  | 'confirm_name'
-  | 'business_type'
-  | 'target_audience'
-  | 'tone_of_voice'
-  | 'business_hours'
-  | 'outside_hours_behavior'
-  | 'confirm_summary'
-  | 'completed';
+/**
+ * Passos do onboarding.
+ *
+ * Fonte única (array `as const`) porque `OnboardingState.step` chega do banco
+ * como `text`: sem lista canônica o repository faria `as OnboardingStep` — um
+ * assert sem verificação em runtime. Com a lista, o mapper **valida** e cai num
+ * passo seguro se o banco trouxer valor desconhecido.
+ */
+export const ONBOARDING_STEPS = [
+  'awaiting_activation',
+  'awaiting_intro_confirmation',
+  'confirm_name',
+  'business_type',
+  'target_audience',
+  'tone_of_voice',
+  'business_hours',
+  'outside_hours_behavior',
+  'confirm_summary',
+  'completed',
+] as const;
+
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export type IntentType =
   | 'list_leads'
@@ -231,7 +242,10 @@ export interface RecognizedIntent {
 }
 
 // === Invite ===
-export type InviteStatus = 'pending' | 'accepted' | 'expired' | 'cancelled';
+/** Fonte única dos status de convite (mesmo motivo de `ONBOARDING_STEPS`). */
+export const INVITE_STATUSES = ['pending', 'accepted', 'expired', 'cancelled'] as const;
+
+export type InviteStatus = (typeof INVITE_STATUSES)[number];
 
 export interface Invite {
   id: string;

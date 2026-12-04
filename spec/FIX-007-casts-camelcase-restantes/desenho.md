@@ -42,23 +42,51 @@ private toCancellation(row: typeof cancellations.$inferSelect): Cancellation {
 
 O compilador passa a **cobrar** o mapeamento: campo novo na tabela não entra no tipo até ser mapeado.
 
-## Estado atual (parcial — assumido)
+## Estado: concluído (05/12/2026)
 
-| Arquivo | Casts | Estado |
+| Arquivo | Casts | Como ficou |
 | :--- | :-- | :--- |
-| `messages.repository.ts` | 4 → 0 | ✅ `toMessage()` |
-| `cancellation` | 5 | ⏳ pendente |
-| `invites` | 3 | ⏳ pendente |
-| `onboarding` | 1 | ⏳ pendente |
-| `rules` | 2 | ⏳ pendente |
-| `webhooks.controller` | 1 | ⏳ pendente (normalização de payload v2, tratada no BUG-004) |
+| `messages.repository.ts` | 4 → 0 | `toMessage()` |
+| `cancellation` | 5 → 0 | `toCancellation()` + mapper de `UserSubscription` |
+| `invites` | 3 → 0 | `toInvite()` + `toInviteStatus()` validado |
+| `onboarding` | 1 → 0 | `toOnboardingState()` + `toStep()` + `normalizarData()` |
+| `rules` | 2 → 0 | `toRule()` |
+| `webhooks.controller` | 2 → 0 | `isMensagemEvolution()` (guarda de forma) + `estadoDaConexao()` |
 
-## Por que não foi feito de uma vez
+`grep -rn 'as unknown as' backend/src` fora de comentários e testes: **0**.
 
-Cada mapper exige exercitar o fluxo correspondente. `invites` é token de colaborador — um mapper errado
-troca um bug silencioso por outro. **Um arquivo bem feito + backlog honesto** é melhor que três pela
-metade.
+### O que mudou de comportamento (de propósito)
 
-## Ordem recomendada
+Três campos vêm do banco como `text` livre e antes circulavam como se fossem
+união de tipos, só porque o cast silenciava:
 
-`cancellation` → `rules` → `onboarding` → `invites` (último, por ser o mais sensível).
+| Campo | Antes (cast) | Agora (validado) |
+| :--- | :--- | :--- |
+| `onboarding_states.step` | `as OnboardingStep` | `toStep()` — valor desconhecido cai em `awaiting_intro_confirmation` |
+| `invites.status` | `as InviteStatus` | `toInviteStatus()` — valor desconhecido cai em `pending` |
+| `onboarding_states.data` (jsonb) | JSON cru entregue à IA | `normalizarData()` — só `Record<string, string>` |
+
+As listas canônicas viraram `ONBOARDING_STEPS` e `INVITE_STATUSES` (`as const`)
+em `shared/types`, e os tipos são derivados delas — assim o validador não pode
+ficar dessincronizado do tipo.
+
+### Impacto nos dados de produção (verificado)
+
+```
+onboarding_states: 1 linha, step = 'completed'   → válido
+invites:           0 linhas                     → sem risco
+```
+
+## Ordem seguida
+
+`messages` → `rules` → `onboarding` → `cancellation` → `invites` → `webhooks`.
+
+`invites` ficou por último por ser fluxo de token de colaborador: o mapper errado
+trocaria um bug silencioso por outro. `webhooks` fechou com guarda de forma, não
+com cast — payload malformado é descartado na borda.
+
+## Prova
+
+`persistence.mapping.test.ts` — **22 testes**: uma linha em **camelCase** por
+repository, conferindo o objeto **snake_case** campo por campo, mais 9 casos de
+payload malformado na guarda do webhook.

@@ -4,6 +4,26 @@ import { cancellations, users, whatsappSessions, messages, leads, followUps, rul
 import type { Cancellation, CancellationRepository, UserSubscription } from './cancellation.port.js';
 
 export class DrizzleCancellationRepository implements CancellationRepository {
+  /**
+   * Converte a linha do Drizzle (camelCase) para `Cancellation` (snake_case).
+   *
+   * POR QUE: `as unknown as Cancellation` convencia o TypeScript e entregava
+   * `user_id`/`cancelled_at` undefined em runtime — o job de expiração lia
+   * `record.userId` (que só existia por acidente do cast) e as datas saíam como
+   * `Date`, não como ISO string. Ver FIX-007.
+   */
+  private toCancellation(row: typeof cancellations.$inferSelect): Cancellation {
+    return {
+      id: row.id,
+      user_id: row.userId ?? '',
+      cancelled_at: row.cancelledAt?.toISOString() ?? '',
+      access_until: row.accessUntil.toISOString(),
+      refund_eligible: row.refundEligible ?? false,
+      refund_processed: row.refundProcessed ?? false,
+      reactivated_at: row.reactivatedAt?.toISOString() ?? null,
+    };
+  }
+
   async getCancellation(userId: string): Promise<Cancellation | null> {
     const [data] = await db
       .select()
@@ -12,7 +32,7 @@ export class DrizzleCancellationRepository implements CancellationRepository {
       .orderBy(desc(cancellations.cancelledAt))
       .limit(1);
 
-    return (data as unknown as Cancellation) || null;
+    return data ? this.toCancellation(data) : null;
   }
 
   async insertCancellation(
@@ -30,7 +50,7 @@ export class DrizzleCancellationRepository implements CancellationRepository {
       .returning();
 
     if (!data) throw new Error('Erro ao registrar cancelamento');
-    return data as unknown as Cancellation;
+    return this.toCancellation(data);
   }
 
   async markReactivated(userId: string, reactivatedAt: Date): Promise<void> {
@@ -61,7 +81,16 @@ export class DrizzleCancellationRepository implements CancellationRepository {
       .where(eq(users.id, userId))
       .limit(1);
 
-    return (data as unknown as UserSubscription) || null;
+    if (!data) return null;
+
+    // O `select` já apelida em snake_case, mas o mapper continua explícito: é o
+    // que garante `subscription_started_at` como ISO string (o banco devolve
+    // `Date`) e o default de `subscription_status`, que é nullable no schema.
+    return {
+      id: data.id,
+      subscription_status: data.subscription_status ?? 'active',
+      subscription_started_at: data.subscription_started_at?.toISOString() ?? null,
+    };
   }
 
   async updateSubscriptionStatus(userId: string, status: string): Promise<void> {
@@ -88,9 +117,10 @@ export class DrizzleCancellationRepository implements CancellationRepository {
     // Filter to only users still in 'cancelled' status (not yet 'expired')
     const results: Cancellation[] = [];
     for (const record of data) {
-      const sub = await this.getUserSubscription(record.userId as string);
+      const cancelamento = this.toCancellation(record);
+      const sub = await this.getUserSubscription(cancelamento.user_id);
       if (sub && sub.subscription_status === 'cancelled') {
-        results.push(record as unknown as Cancellation);
+        results.push(cancelamento);
       }
     }
     return results;
@@ -106,9 +136,10 @@ export class DrizzleCancellationRepository implements CancellationRepository {
     // Filter to only users in 'expired' status (not yet purged)
     const results: Cancellation[] = [];
     for (const record of data) {
-      const sub = await this.getUserSubscription(record.userId as string);
+      const cancelamento = this.toCancellation(record);
+      const sub = await this.getUserSubscription(cancelamento.user_id);
       if (sub && sub.subscription_status === 'expired') {
-        results.push(record as unknown as Cancellation);
+        results.push(cancelamento);
       }
     }
     return results;
