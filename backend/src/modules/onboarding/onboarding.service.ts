@@ -28,6 +28,21 @@ import { businesses } from '../../shared/schema.js';
 const PLACEHOLDER_RE = /^(seu|sua)?\s*(nome|neg[oó]cio|servi[cç]os?(\s+que\s+oferece)?|hor[aá]rio(\s+de\s+atendimento)?|hor[aá]rio)\s*$/i;
 
 /** Nome utilizavel: nao vazio, nao placeholder, nao telefone. */
+/**
+ * Irmão de `nomeUtilizavel` para os campos do negocio.
+ *
+ * POR QUE: `saveBusinessProfileAndRules` gravava `services: data.negocio` -- o
+ * SERVICO recebia uma copia do NOME do negocio. Medido em producao (05/12):
+ * `name = "Engenheira de software"`, `services = "Engenheira de software"` e
+ * `type = ""`. A Cleo monta o contexto da IA com esses tres campos, entao
+ * respondia ao cliente com o servico errado (ou nenhum).
+ *
+ * Rejeita o rotulo do template e telefone, igual ao nome.
+ */
+export function negocioUtilizavel(valor?: string | null): string | undefined {
+  return nomeUtilizavel(valor);
+}
+
 export function nomeUtilizavel(valor?: string | null): string | undefined {
   const v = (valor ?? "").trim();
   if (!v) return undefined;
@@ -427,8 +442,11 @@ Tá tudo certo? Manda *ok* pra confirmar ou me diz o que quer ajustar!`;
 
     await db.insert(businesses).values({
       userId,
-      name: data.negocio,
-      services: data.negocio,
+      // Cada campo vem da SUA resposta. `services: data.negocio` copiava o nome
+      // do negocio para o servico (BUG-015) e `type` nunca era gravado.
+      name: negocioUtilizavel(data.negocio),
+      type: negocioUtilizavel(data.tipo),
+      services: negocioUtilizavel(data.servicos),
       targetAudience: data.publico_alvo,
       toneOfVoice: data.tom_de_voz || 'friendly_professional',
       businessHoursStart: data.horario_inicio || '08:00',
@@ -437,8 +455,9 @@ Tá tudo certo? Manda *ok* pra confirmar ou me diz o que quer ajustar!`;
     }).onConflictDoUpdate({
       target: businesses.userId,
       set: {
-        name: data.negocio,
-        services: data.negocio,
+        name: negocioUtilizavel(data.negocio),
+        type: negocioUtilizavel(data.tipo),
+        services: negocioUtilizavel(data.servicos),
         targetAudience: data.publico_alvo,
         toneOfVoice: data.tom_de_voz || 'friendly_professional',
         businessHoursStart: data.horario_inicio || '08:00',

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nomeUtilizavel } from './onboarding.service.js';
+import { nomeUtilizavel, negocioUtilizavel } from './onboarding.service.js';
 
 /**
  * Regressão do FIX-003 (04/12/2026).
@@ -61,5 +61,34 @@ describe('nomeUtilizavel — guarda de placeholder do template', () => {
   it('aceita nome que CONTÉM a palavra nome (não é rótulo)', () => {
     // A guarda é ancorada (^...$): "Nome de Jesus" é nome, não placeholder.
     expect(nomeUtilizavel('Nome de Jesus')).toBe('Nome de Jesus');
+  });
+});
+
+/**
+ * Regressão do BUG-015 / FIX-008 (05/12/2026): `saveBusinessProfileAndRules`
+ * gravava `services: data.negocio` — o SERVIÇO recebia uma cópia do NOME do
+ * negócio. Em produção: name = services = "Engenheira de software", type = "".
+ */
+describe('negocioUtilizavel — campos do negócio', () => {
+  it.each([
+    ['Seu Negócio'],
+    ['Serviços que oferece'],
+    ['horário de atendimento'],
+    [''],
+    [null],
+  ])('rejeita o rótulo/vazio: %s', (valor) => {
+    expect(negocioUtilizavel(valor as any)).toBeUndefined();
+  });
+
+  it.each([
+    ['Engenheira de software'],
+    ['Salão de beleza'],
+    ['Oficina mecânica'],
+  ])('aceita valor real: %s', (valor) => {
+    expect(negocioUtilizavel(valor)).toBe(valor);
+  });
+
+  it('rejeita telefone (não é nome de negócio)', () => {
+    expect(negocioUtilizavel('+5511999999999')).toBeUndefined();
   });
 });
