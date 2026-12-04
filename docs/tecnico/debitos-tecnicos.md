@@ -136,9 +136,9 @@ um já tem spec e teste do lado do código; falta a condição externa.
 | E1 | **Credenciais de SANDBOX do Mercado Pago** (app de teste `1525053487579971`) | `DEPLOY-008` CA-4/CA-5 e o `BUG-001` (cartão de teste dá `bin_not_found` contra conta real) | operador | criar `.env.mp.sandbox` com `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` e `NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY`; rodar `bash scripts/trocar-mp.sh sandbox` e testar **localmente** (`APRO` → aprovado, `OTHE` → recusado) |
 | E2 | **Chave válida da Groq** | `BUG-004`. A chave em produção responde **401** e a Groq é o **2º elo** da cadeia — toda mensagem tenta e falha antes do Gemini | operador | trocar `GROQ_API_KEY` no `.env` do servidor e recriar o backend; conferir em `/health` |
 | E3 | **DNS de `hicleo.com.br`** | `DEPLOY-003`. O serviço só responde em `hicleo.147-15-55-124.sslip.io`; não há como vender com a marca | operador (Registro.br) | registros `A @` e `A www` → `147.15.55.124`. O Caddy emite o certificado sozinho. Passo a passo em `deploy-producao.md` §9.7 |
-| E4 | **Rodada completa do harness de qualidade** | `TEST-001` CA-7/CA-8 (notas por persona). CA-5 **já está provado** numa conversa real | operador (provider com cota) | Gemini deu `429`, Groq `401`, DeepSeek `401`. Com uma chave válida: `E2E_PERSONA_PROVIDER=<x> E2E_JUDGE_PROVIDER=<x>` e rodar a suíte |
+| E4 | **Rodada completa do harness** — parcial | `TEST-001` CA-7/CA-8. **Provider resolvido** (DeepSeek, ver H4); o que impediu foi **infra do harness**: H1/H2/H3 | agente | 11 de 27 conversas rodaram: 6 passaram, 2 eram falso positivo (corrigidos), 1 judge com JSON inválido, 2 achados reais (P1/P2). Completar depois de H1-H3 |
 | E5 | **Higiene do `.env.production.bak`** na máquina de dev | contém credencial de **produção** do Mercado Pago. Ficou como backup por decisão do operador ao migrar para `.env.local` | operador | depois de validar o `.env.local`, apagar o `.bak` (ou movê-lo para fora da máquina) |
-| E6 | **`HARNESS_*` aponta para a nuvem do DeepSeek** (`api.deepseek.com`) | ferramenta de desenvolvimento; a chave configurada responde `401` | operador | preencher com chave válida ou remover as variáveis (o harness usa `E2E_*`, não `HARNESS_*`) |
+| E6 | ~~`HARNESS_*` com chave inválida~~ **RESOLVIDO** | **Correção de um erro do próprio documento:** a chave de `HARNESS_API_KEY` responde **200** e é a que fez o DeepSeek funcionar (`GET /models` → `deepseek-flash`, `deepseek-v4-pro`). O que estava vazio era `DEEPSEEK_API_KEY`. **Débito que sobra:** a mesma chave vive em duas variáveis (`HARNESS_API_KEY` para o harness de desenvolvimento, `DEEPSEEK_API_KEY` para a aplicação) — quem lê o `.env` não sabe qual é qual | agente | unificar com comentário explicando o papel de cada uma (15 min) |
 
 ### Decisão registrada — não fazer
 
@@ -252,8 +252,13 @@ docker compose -f docker-compose.prod.yml ps
 
 ## 🟡 PENDENTES — HARNESS DE QUALIDADE (achados na suite completa, 05/12/2026)
 
-Rodar as 27 conversas (e nao so os cenarios sob teste) revelou tres problemas no
-harness. Nenhum e do produto; todos tornam o relatorio menos confiavel.
+Rodar as **27 conversas** (e nao so os cenarios sob teste) foi o que expos isto.
+Do total que rodou antes de eu interromper (11), **6 passaram** e das 5 falhas
+apenas **2 eram do produto** — as outras 3 eram do proprio harness, que assim
+reprovava conversa boa.
+
+> Um teste que reprova conversa correta e pior que teste nenhum: queima a
+> confianca no relatorio inteiro.
 
 | # | Item | Sintoma | Esforco |
 |---|------|---------|---------|
@@ -268,6 +273,31 @@ harness. Nenhum e do produto; todos tornam o relatorio menos confiavel.
 | Falso positivo de placeholder (2 de 11 cenarios) | pre-filtro agora exige a forma entre colchetes ou o rotulo usado como VALOR |
 | Colisao de telefone nos fixtures | prefixo `55859x`, fora da faixa `5548999<idx>` das personas |
 | `cleanupPhone` violava `leads_user_id_fkey` | limpa colaboradores antes do dono, com as dependencias na ordem das FKs |
+
+### H4 — Configuracao de IA do harness (fonte de horas perdidas)
+
+Tres problemas encadeados que faziam o DeepSeek parecer "indisponivel":
+
+| # | Problema | Efeito |
+|---|----------|--------|
+| 4.1 | **Chave valida gravada com o nome errado** — estava em `HARNESS_API_KEY`, nao em `DEEPSEEK_API_KEY` | `/health` mostrava `deepseek: absent` e o harness caia no Ollama local (lento, repetitivo) |
+| 4.2 | **Modelos inexistentes** — o adapter tentava `deepseek-v4-flash` (nao existe) e `DEEPSEEK_MODEL` estava no schema e **nunca era lido** | desperdicava tentativas; trocar de modelo exigia editar codigo |
+| 4.3 | **`max_tokens` incompativel com modelo de raciocinio** — os modelos atuais gastam parte do orcamento em `reasoning_content`; com `max_tokens=10` o `content` volta **vazio** | resposta truncada/vazia virava falha de produto aos olhos do judge |
+
+Corrigidos: chave movida para `DEEPSEEK_API_KEY` (local), `DEEPSEEK_MODELS` com os nomes reais
+(`deepseek-flash`, `deepseek-v4-pro`), `modelosDeepSeek()` dando precedencia ao env, `max_tokens`
+500 -> 1000.
+
+**Debito que sobra:** as variaveis `E2E_OLLAMA_*` (modelo, max tokens, temperatura) sao usadas
+por **todos** os providers, nao so pelo Ollama — o nome engana quem configura DeepSeek/Gemini.
+Esforco: 1 h (renomear para `E2E_PERSONA_*` / `E2E_JUDGE_*` com fallback para os nomes antigos).
+
+### Decisoes registradas
+
+| Item | Decisao |
+|------|---------|
+| DeepSeek em producao | **nao vai** — usado apenas para teste local. Producao segue `Groq(401) -> Gemini` |
+| Chave Groq | continua invalida; o slot fica reservado para uma chave valida (free) no futuro |
 
 ### Achados de PRODUTO (nao de infra)
 
