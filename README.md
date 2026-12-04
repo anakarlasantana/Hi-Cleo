@@ -161,6 +161,16 @@ A aplicação implementa múltiplas camadas de segurança:
 
 ---
 
+## Comandos do dia a dia
+
+Referência rápida para **local**, **produção** e **instância WhatsApp**:
+[`docs/tecnico/comandos.md`](docs/tecnico/comandos.md).
+
+```bash
+bash scripts/dev.sh --check        # ambiente local (qual .env, avisos)
+bash scripts/evo.sh sessoes        # instâncias WhatsApp + status
+```
+
 ## Documentação
 
 - [Índice da Documentação](docs/README.md) — ponto de entrada para toda a documentação
