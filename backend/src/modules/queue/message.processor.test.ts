@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─── Mocks (hoisted para o vi.mock enxergar) ────────────────────────────────
 
-const { sendText, messageRepo, leadService, sessionRepo, userRepo, assistenteService } = vi.hoisted(() => ({
+const { sendText, messageRepo, leadService, sessionRepo, userRepo, assistenteService, onboardingService } = vi.hoisted(() => ({
   sendText: vi.fn(),
   messageRepo: { save: vi.fn(), saveWithMedia: vi.fn(), getByLead: vi.fn(), getMediaMessages: vi.fn() },
   leadService: {
@@ -12,8 +12,13 @@ const { sendText, messageRepo, leadService, sessionRepo, userRepo, assistenteSer
     searchByName: vi.fn(),
   },
   sessionRepo: { findByInstance: vi.fn(), findByUserId: vi.fn() },
-  userRepo: { findById: vi.fn(), getBusiness: vi.fn() },
+  userRepo: { findById: vi.fn(), getBusiness: vi.fn(), findByPhone: vi.fn() },
   assistenteService: { recognize: vi.fn(), generateConversationalReply: vi.fn() },
+  onboardingService: {
+    processMessage: vi.fn().mockResolvedValue('resposta do onboarding'),
+    isComplete: vi.fn().mockResolvedValue(false),
+    getIntroMessage: vi.fn().mockReturnValue('intro'),
+  },
 }));
 
 vi.mock('../../container.js', () => ({
@@ -32,6 +37,10 @@ vi.mock('../../container.js', () => ({
     ruleEngine: { evaluate: vi.fn().mockResolvedValue(null) },
     trialService: { checkTrialStatus: vi.fn().mockReturnValue({ isValid: true }) },
     trialRepo: { findByPhone: vi.fn().mockResolvedValue(null), incrementResponses: vi.fn() },
+    // FIX-003: o onboarding do dono passou a receber o pushName do WhatsApp.
+    onboardingService,
+    activationService: { validateCode: vi.fn().mockResolvedValue({ id: 'ac-1', code: 'ATIVAR-X' }) },
+    termsConsentService: { requiresConsent: vi.fn().mockResolvedValue(false), register: vi.fn() },
   },
 }));
 
@@ -73,6 +82,10 @@ function buildContainer() {
     ruleEngine: { evaluate: vi.fn().mockResolvedValue(null) },
     trialService: { checkTrialStatus: vi.fn().mockReturnValue({ isValid: true }) },
     trialRepo: { findByPhone: vi.fn().mockResolvedValue(null), incrementResponses: vi.fn() },
+    // FIX-003: o caminho do DONO (instância secretary) usa estes serviços.
+    onboardingService,
+    activationService: { validateCode: vi.fn().mockResolvedValue(null) },
+    termsConsentService: { requiresConsent: vi.fn().mockResolvedValue(false), register: vi.fn() },
   } as any;
 }
 
@@ -181,5 +194,41 @@ describe('MessageProcessor — mensagens na instância do usuário', () => {
 
     expect(leadService.findOrCreate).toHaveBeenCalledWith('user-123', '5521988887777', undefined);
     expect(sendText).not.toHaveBeenCalled();
+  });
+});
+
+
+/**
+ * Regressão do FIX-003 CA-4 (05/12/2026): `handleSecretaryMessage` não recebia
+ * `pushName`, então o onboarding do DONO era o único lugar do sistema onde o
+ * nome do perfil do WhatsApp não existia — e a Cleo respondia "Vi que seu nome
+ * é Seu Nome". O pushName precisa atravessar os três saltos: webhook →
+ * processor → onboardingService.processMessage.
+ */
+describe('pushName chega ao onboarding do dono', () => {
+  it('repassa o pushName do webhook ao onboardingService.processMessage', async () => {
+    userRepo.findByPhone.mockResolvedValue({
+      id: 'user-1', phone: '558591870847', name: null,
+      subscription_status: 'active', plan: 'solo',
+    });
+    
+
+    const loggerStub = { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }), info: vi.fn(), warn: vi.fn(), error: vi.fn() } as any;
+    const processor = createMessageProcessor(buildContainer() as any, loggerStub);
+
+    await processor({
+      phone: '558591870847',
+      instance: 'secretary',
+      text: 'bora',
+      pushName: 'Ana Karla',
+      isSecretaryInstance: true,
+      timestamp: Date.now(),
+      remoteJid: '558591870847@s.whatsapp.net',
+      messageKey: 'k1',
+    } as any);
+
+    const chamadas = onboardingService.processMessage.mock.calls;
+    expect(chamadas.length).toBeGreaterThan(0);
+    expect(chamadas[0][2]).toBe('Ana Karla');
   });
 });

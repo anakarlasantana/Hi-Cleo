@@ -62,7 +62,21 @@ export class AiFallbackAdapter implements AiPort {
           if (retryResult !== null) return retryResult;
         }
 
-        this.logger.warn({ provider: name, err: error }, `${name} falhou, tentando próximo provider`);
+        // Log enxuto de proposito: `err` inteiro despejava o AxiosError completo
+        // (stack + headers + body) a CADA tentativa, a cada mensagem. Em 04/12/2026
+        // uma chave de Groq invalida gerou 7 blocos de ~2 KB em 30 min e o sinal
+        // ficou soterrado no ruido do BullMQ. provider + status + code bastam para
+        // o operador saber o que corrigir (o corpo fica no /health e na verificacao
+        // documentada no .env.example).
+        this.logger.warn(
+          {
+            provider: name,
+            status: error?.status ?? error?.response?.status,
+            code: error?.code ?? 'unknown',
+            message: String(error?.message ?? '').split('\n')[0].slice(0, 160),
+          },
+          `${name} falhou, tentando próximo provider`,
+        );
         await this.alertProviderDown(name, error);
       }
     }
