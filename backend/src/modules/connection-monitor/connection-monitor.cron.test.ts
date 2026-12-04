@@ -91,3 +91,44 @@ describe('connection monitor — sessão cuja instância não existe na Evolutio
     expect(log.error).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Regressão do FIX-002 CA-6 (05/12/2026): a mensagem de "conexão caiu" mandava
+ * o dono para `${SITE_URL}/conectar` SEM `?code=`. Ao clicar, ele caía em
+ * "Código de ativação não encontrado" e não chegava ao QR para reconectar.
+ */
+describe('connection-monitor — link de reconexão com o código', () => {
+  function buildDepsComCodigo(codigo: { code: string } | null) {
+    const sendText = vi.fn().mockResolvedValue(undefined);
+    const deps = {
+      messaging: { getStatus: vi.fn().mockResolvedValue('close'), sendText } as any,
+      instanceName: 'secretary',
+      logger: { child: () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() }) } as any,
+      sessionRepo: { markDisconnected: vi.fn().mockResolvedValue(undefined) } as any,
+      userRepo: {
+        findById: vi.fn().mockResolvedValue({ id: 'u1', phone: '558591870847', name: 'Ana' }),
+      } as any,
+      activationCodeRepo: { findByUserId: vi.fn().mockResolvedValue(codigo) } as any,
+    };
+    return { deps, sendText };
+  }
+
+  it('inclui ?code= quando o usuário tem código de ativação', async () => {
+    const { deps, sendText } = buildDepsComCodigo({ code: 'ATIVAR-NW7G' });
+
+    await checkUserSession(deps as any, { warn: vi.fn(), error: vi.fn(), info: vi.fn() } as any, { instance_name: 'user-u1', user_id: 'u1' });
+
+    const texto = sendText.mock.calls[0][0].text as string;
+    expect(texto).toContain('/conectar?code=ATIVAR-NW7G');
+  });
+
+  it('cai para /conectar sem code quando não há código (não quebra)', async () => {
+    const { deps, sendText } = buildDepsComCodigo(null);
+
+    await checkUserSession(deps as any, { warn: vi.fn(), error: vi.fn(), info: vi.fn() } as any, { instance_name: 'user-u1', user_id: 'u1' });
+
+    const texto = sendText.mock.calls[0][0].text as string;
+    expect(texto).toContain('/conectar');
+    expect(texto).not.toContain('?code=');
+  });
+});

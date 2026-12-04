@@ -139,6 +139,34 @@ export class DrizzleUserRepository implements UserRepository {
     };
   }
 
+  /**
+   * Converte a linha do Drizzle (camelCase) para `Business` (snake_case).
+   *
+   * MESMA classe de bug do FIX-001: `as unknown as Business` deixava
+   * `target_audience`, `tone_of_voice`, `business_hours_start/end` e
+   * `business_days` undefined -- e a Cleo usa esses campos para montar o
+   * contexto da IA (tom de voz, horario, publico). Com o cast, o TypeScript
+   * parava de reclamar e o defeito so aparecia no comportamento.
+   */
+  private toBusiness(row: typeof businesses.$inferSelect): Business {
+    return {
+      id: row.id,
+      user_id: row.userId!,
+      name: row.name ?? undefined,
+      type: row.type ?? undefined,
+      services: row.services ?? undefined,
+      description: row.description ?? undefined,
+      target_audience: row.targetAudience ?? undefined,
+      tone_of_voice: row.toneOfVoice ?? undefined,
+      business_hours_start: row.businessHoursStart ?? undefined,
+      business_hours_end: row.businessHoursEnd ?? undefined,
+      timezone: row.timezone ?? undefined,
+      business_days: row.businessDays ?? undefined,
+      created_at: (row.createdAt ?? new Date()).toISOString(),
+    };
+  }
+
+
   async findByPhone(phone: string): Promise<User | null> {
     const [data] = await db
       .select()
@@ -237,6 +265,6 @@ export class DrizzleUserRepository implements UserRepository {
       .where(eq(businesses.userId, userId))
       .limit(1);
 
-    return (data as unknown as Business) || null;
+    return data ? this.toBusiness(data) : null;
   }
 }
