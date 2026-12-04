@@ -1,6 +1,11 @@
 .kiro/
 .vscode/
 .env
+# Credenciais por ambiente e backups do script trocar-mp.sh (DEPLOY-008).
+# `.env` sozinho não cobre estes: precisam de padrão próprio, senão token de
+# sandbox/produção vaza para o git.
+.env.*
+!.env.example
 supabase/.temp/
 backend/supabase/.temp/
 docs/laudos
@@ -14,3 +19,12 @@ backups/
 
 # Artefatos de sessão do Playwright MCP
 .playwright-mcp/
+
+# AI harness runtime memory
+.harness/tasks/
+
+# Artefatos de build/TS incremental (não versionar)
+*.tsbuildinfo
+
+# Mapa estrutural do repo (derivado, gerado por ai index)
+.harness/context/

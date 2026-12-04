@@ -1,0 +1,141 @@
+{
+  // hi-cleo: o provider (wire format) fica aqui, mas em "auto" — o harness
+  // infere do endpoint configurado no .env (HARNESS_BASE_URL).
+  // Um provedor por app; o MODELO varia por stage abaixo.
+  "provider": "auto",
+
+  // ── Model per persona/stage (cost optimization) ─────────────────────────────
+  // Endpoint ativo: DeepSeek (ver HARNESS_BASE_URL no .env).
+  // Forte (deepseek-v4-pro) onde há raciocínio; rápido (deepseek-flash) onde há volume.
+  // Nomes aqui são do ENDPOINT ativo: trocar de provedor exige remapear esta lista.
+  "models": {
+    "plan": "deepseek-v4-pro",
+    "spec": "deepseek-v4-pro",
+    "rework": "deepseek-v4-pro",
+    "review": "deepseek-v4-pro",
+    "ship": "deepseek-v4-pro",
+    "debug": "deepseek-v4-pro",
+    "webperf": "deepseek-v4-pro",
+    "code": "deepseek-flash",
+    "qa": "deepseek-flash",
+    "sync": "deepseek-flash",
+    "simplify": "deepseek-flash",
+    "constraints": "deepseek-flash",
+    // Design precisa de modelo com visão. Se a análise de protótipo falhar por
+    // imagem, aponte p/ um modelo com visão disponível no endpoint ativo.
+    "design": "deepseek-v4-pro",
+    "design-review": "deepseek-v4-pro",
+    "design-code": "deepseek-flash"
+  },
+  "defaultModel": "deepseek-flash",
+
+  // Cheap, deterministic sampling for mechanical stages.
+  "stages": {
+    "qa": { "temperature": 0, "maxTokens": 2000 },
+    "sync": { "temperature": 0 }
+  },
+
+  // ── Architecture rules for hi-cleo (monorepo) ───────────────────────────────
+  "architectureRules": [
+    "Monorepo: backend/ (whatsapp-crm-backend, Express + Drizzle) e frontend/ (hi-cleo-frontend, Next). Rode comandos no subdiretório correto.",
+    "Backend feature-first: cada módulo em backend/src/modules/<x>/ com port.ts, repository.ts, service.ts, controller.ts.",
+    "Interfaces (ports) usam snake_case; repositories mapeiam Drizzle camelCase -> snake_case de forma explícita. NUNCA use 'as unknown as Type'.",
+    "Valores monetários: banco em reais (inteiros); interfaces em centavos — o repository converte (x100).",
+    "Frontend: chamadas HTTP apenas em services/; page.tsx MÍNIMO (só instancia componentes); lógica em componente container; hooks reutilizáveis em hooks/.",
+    "Código e banco em inglês; comentários, documentação e UI em português.",
+    "Migrations via Drizzle (db:generate/db:migrate); não altere schema sem migration.",
+    "Nunca commite segredos; .env é gitignored."
+  ],
+
+  // Commands run from the repo ROOT, so use cd into the subproject.
+  "lintCommand": "cd backend && npm run lint",
+  "testCommand": "cd backend && npm test",
+  "buildCommand": "cd backend && npm run build",
+
+  // ── MCP servers for this app ────────────────────────────────────────────────
+  // Somente servidores que REALMENTE rodam aqui. Um servidor que falha ao
+  // conectar (ex.: figma sem token) deixa o stage com 0 ferramentas e o modelo
+  // passa a "inventar" tool calls em texto puro — por isso figma fica comentado.
+  "mcpServers": {
+    // Filesystem restrito ao repo: o harness precisa LER e ESCREVER código
+    // para executar os stages, não apenas gerar texto.
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/home/sn-387116/Documents/hi-cleo"
+      ],
+      "autoApprove": ["read_file", "read_multiple_files", "list_directory", "directory_tree", "search_files", "get_file_info"]
+    },
+    // git: status/diff/log/blame para os stages sync, review e rework.
+    // O servidor recebe o diretório via GIT_BASE_DIR (não por argumento) e
+    // restringe todas as operações a essa árvore.
+    "git": {
+      "command": "npx",
+      "args": ["-y", "@cyanheads/git-mcp-server"],
+      "env": {
+        "GIT_BASE_DIR": "/home/sn-387116/Documents/hi-cleo",
+        "NODE_ENV": "production",
+        "MCP_LOG_LEVEL": "error"
+      },
+      "autoApprove": ["git_status", "git_diff", "git_log", "git_show", "git_branch", "git_blame"]
+    }
+    // Postgres local: só habilite quando o Docker do banco estiver exposto em
+    // localhost:5432. Confira antes com `docker compose ps`.
+    // "postgres_hicleo": {
+    //   "command": "npx",
+    //   "args": ["-y", "@modelcontextprotocol/server-postgres", "postgresql://hicleo:SENHA@localhost:5432/hicleo"],
+    //   "autoApprove": ["query"]
+    // },
+
+    // ── Opcional: Figma (design personas) ──────────────────────────────────────
+    // Este app NÃO usa Figma. Descomente o bloco abaixo, preencha
+    // FIGMA_ACCESS_TOKEN no .env e habilite mcpTools abaixo se precisar.
+    // "figma": {
+    //   "type": "streamableHttp",
+    //   "url": "https://mcp.figma.com/mcp",
+    //   "autoApprove": ["get_design_context", "get_metadata", "get_variable_defs", "get_screenshot"]
+    // }
+  },
+
+  // Whitelist de ferramentas por stage. Sem figma configurado, design usa
+  // filesystem (analisa screenshots/export locais em vez do MCP do Figma).
+  // Nomes de ferramenta do filesystem: `read_text_file` para código/export de
+  // texto e `read_media_file` para imagem — `read_file` está depreciado.
+  // Para usar Figma: descomente o bloco figma em mcpServers acima e troque
+  // estas listas pelas versões figma.*
+  "mcpTools": {
+    // plan: leitura REAL do repo, mas restrita. Sem isso o modelo inventava
+    // chamadas de ferramenta em texto puro (DSML do DeepSeek).
+    // Excluidos de proposito: search_files (varredura ampla),
+    // read_multiple_files (N arquivos de uma vez) e qualquer git que altere
+    // estado (checkout/reset/clean).
+    "plan": [
+      "harness.repo_map",
+      "filesystem.list_directory",
+      "filesystem.read_text_file",
+      "filesystem.get_file_info",
+      "git.git_status",
+      "git.git_diff"
+    ],
+    "spec": [
+      "harness.repo_map",
+      "filesystem.list_directory",
+      "filesystem.read_text_file",
+      "git.git_status"
+    ],
+    "design": [
+      "filesystem.list_directory",
+      "filesystem.read_media_file",
+      "filesystem.read_multiple_files",
+      "filesystem.read_text_file"
+    ],
+    "design-review": [
+      "filesystem.list_directory",
+      "filesystem.read_media_file",
+      "filesystem.read_text_file"
+    ]
+  }
+}
+
