@@ -69,13 +69,13 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 | [FIX-015](FIX-015-template-sem-placeholder/requisito.md) | Template de ativação fazia gravar rótulo como dado | **corrigido** · template com colchetes |
 | [FIX-016](FIX-016-saudacao-com-identidade-da-cleo/requisito.md) | A Cleo não se apresentava — só "sou a assistente" | **corrigido** · "Sou a Cleo, a assistente de X" |
 | [FIX-017](FIX-017-guarda-de-loop-no-caminho-do-dono/requisito.md) | Guarda de loop faltava no caminho do dono — loop continuava | **corrigido** · 3 testes |
-| [FIX-018](FIX-018-inbound-do-dono-no-onboarding/requisito.md) | Inbound do dono não era persistido durante o onboarding (3 `return` antes da gravação) | **aberto** · bloqueia a FEAT-001 |
+| [FIX-018](FIX-018-inbound-do-dono-no-onboarding/requisito.md) | Inbound do dono não era persistido durante o onboarding (3 `return` antes da gravação) | **corrigido** · 2 testes |
 
 ### Capacidades operacionais
 
 | Spec | O que entrega | Estado |
 | :--- | :--- | :--- |
-| [FEAT-001](FEAT-001-pausa-do-servico/requisito.md) | Pausa do serviço com um comando: WhatsApp silenciado (mensagem salva), checkout em vitrine, webhook de pagamento ativo, sessão intacta | **backlog** — desenho e tarefas prontos; depende do FIX-018 |
+| [FEAT-001](FEAT-001-pausa-do-servico/requisito.md) | Pausa do serviço com um comando: WhatsApp silenciado (mensagem salva), checkout em vitrine, webhook de pagamento ativo, sessão intacta | **corrigido** · validado em produção (503 + vitrine + sessão `active`) · 6 testes |
 
 ### Suíte de qualidade assistida por IA
 

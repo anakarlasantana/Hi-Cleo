@@ -216,6 +216,29 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
     return;
   }
 
+  // === Pausa do serviço (FEAT-001) ===
+  //
+  // Fica aqui, no topo, para cobrir TODOS os desvios abaixo: prospecção de trial,
+  // ativação por código, onboarding, termos e comandos. Colocar só depois do
+  // onboarding deixaria a prospecção e a ativação respondendo durante a pausa.
+  //
+  // Ordem importa: persistir ANTES de silenciar. Assim a mensagem da janela entra
+  // em `leads`/`messages` e aparece em "sem resposta" quando o serviço voltar.
+  if (avaliarPausaDeAtendimento(container, { origem: 'secretary', phone })) {
+    if (donoPorTelefone) {
+      try {
+        const lead = await leadService.findOrCreate(donoPorTelefone.id, phone, donoPorTelefone.name || 'Dono');
+        await messageRepo.save(lead.id, text, 'inbound');
+        await leadService.updateLastInteraction(lead.id);
+      } catch (error: any) {
+        // Sem usuário (mensagem de ativação de quem não tem cadastro) não há lead
+        // para vincular — a limitação está registrada na spec da FEAT-001.
+        container.logger.warn({ err: error?.message }, 'falha ao registrar mensagem durante a pausa');
+      }
+    }
+    return;
+  }
+
   // === Detecção de resposta de prospecção pós-trial ===
   const trialAttempt = await trialRepo.findByPhone(phone);
   if (trialAttempt && trialAttempt.prospection_status === 'contacted') {
@@ -287,6 +310,15 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
   // Lead de auditoria do dono — criado cedo para persistir TODAS as respostas
   // da secretária (onboarding, termos, comandos) no padrão persist-then-dispatch
   const ownerLead = await leadService.findOrCreate(user.id, phone, user.name || 'Dono');
+
+  // Inbound do dono persistido AQUI, antes de qualquer `return` (FIX-018).
+  //
+  // Antes isto só acontecia depois do bloco de onboarding, que tem três saídas
+  // antecipadas — então TODA mensagem do dono durante o onboarding ficava fora
+  // de `messages` (só a resposta da Cleo era salva, via `respond`). Efeitos:
+  // histórico unilateral, `recentOwnerHistory` sem as falas dele e a guarda de
+  // repetição do FIX-017 sem histórico nessa fase.
+  await messageRepo.save(ownerLead.id, text, 'inbound');
 
   const onboardingComplete = await onboardingService.isComplete(user.id);
   if (!onboardingComplete) {
@@ -381,8 +413,6 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
   }
 
   // Salvar mensagem inbound do dono
-  await messageRepo.save(ownerLead.id, text, 'inbound');
-
   // Agradecimento/encerramento ("obrigada", "valeu") — NÃO é pedido novo.
   // Responder de forma humilde e fechar, em vez de re-executar comandos que o
   // texto menciona por cortesia ("...ninguém sem resposta então" dispararia
@@ -571,6 +601,35 @@ async function avaliarGuardaDeLoop(
 }
 
 /**
+ * Pausa do serviço (FEAT-001).
+ *
+ * Liga/desliga por `SERVICO_PAUSADO`. Quando ativa, a Cleo **não responde**
+ * nada no WhatsApp — nem ao cliente, nem ao dono. A mensagem em si já foi
+ * persistida antes desta chamada, então nada se perde: ao religar, as conversas
+ * da janela aparecem em "sem resposta" e o dono decide o que fazer.
+ *
+ * Não é assíncrona de propósito: não há I/O, só a leitura da flag e o log. Um
+ * `await` aqui só adicionaria um tick por mensagem.
+ *
+ * Limitação conhecida e registrada na spec: a mensagem de **ativação**
+ * (`ATIVAR-XXXX`) é tratada antes de existir lead/usuário, portanto não há onde
+ * persistir. Com o checkout também pausado (decisão C3 da FEAT-001) não há novos
+ * compradores na janela; compradores anteriores devem ser conferidos na retomada.
+ */
+function avaliarPausaDeAtendimento(
+  container: any,
+  opcoes: { origem: 'cliente' | 'secretary'; phone?: string },
+): boolean {
+  if (!env.SERVICO_PAUSADO) return false;
+
+  container.logger.warn(
+    { module: 'processor', origem: opcoes.origem, pausado: true },
+    'atendimento pausado: mensagem registrada sem resposta',
+  );
+  return true;
+}
+
+/**
  * Processa mensagem do dono na própria instância conectada.
  *
  * Diferente do fluxo da secretária (instância `secretary`), aqui as respostas
@@ -709,6 +768,14 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   }
 
   await leadService.updateLastInteraction(lead.id);
+
+  // Pausa do serviço (FEAT-001) — vem antes da guarda de loop porque é mais
+  // barata (nenhuma query) e mais definitiva: se o serviço está pausado, não há
+  // motivo para avaliar loop. O lead, a mensagem e o `last_interaction` acima já
+  // foram gravados: a conversa aparece em "sem resposta" quando voltar.
+  if (avaliarPausaDeAtendimento(container, { origem: 'cliente', phone })) {
+    return;
+  }
 
   // Guarda contra loop entre dois agentes (FIX-014), antes de gerar QUALQUER
   // resposta (local ou IA) — a chamada de IA é o custo real do loop.

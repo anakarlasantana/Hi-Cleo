@@ -189,7 +189,10 @@ activationRouter.get('/plans', async (_req: Request, res: Response) => {
       highlighted: p.highlighted,
     }));
 
-    res.json({ plans });
+    // `servicoPausado` (FEAT-001): o checkout e a landing já consomem este
+    // endpoint, então a flag chega ao front sem uma chamada extra. Com ela
+    // ligada o site mostra os planos mas não inicia cobrança.
+    res.json({ plans, servicoPausado: env.SERVICO_PAUSADO });
   } catch (error) {
     container.logger.error({ err: error }, '[Activation] Erro ao buscar planos');
     res.status(500).json({ error: 'Erro ao buscar planos' });

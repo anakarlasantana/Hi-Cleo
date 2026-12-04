@@ -31,6 +31,25 @@ const envSchema = z.object({
   // WhatsApp
   SECRETARY_PHONE: z.string().min(10),
 
+  /**
+   * Pausa do serviço (FEAT-001).
+   *
+   * `true` = a Cleo para de responder no WhatsApp (a mensagem continua sendo
+   * SALVA em `messages`/`leads`) e o checkout entra em modo vitrine
+   * (`POST /api/payments` responde 503). O webhook do Mercado Pago continua
+   * ativo de propósito: um PIX gerado antes da pausa não pode ser perdido.
+   *
+   * Por que `enum` + `transform` e não `z.coerce.boolean()`: `Boolean('false')`
+   * é `true` — o coerce transformaria a string "false" em pausa ligada, que é
+   * exatamente o acidente que não se quer num botão de emergência.
+   *
+   * Trocar exige recriar o container do backend (~10 s, sem rebuild).
+   */
+  SERVICO_PAUSADO: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+
   // Webhook
   WEBHOOK_URL: z.string().url().default('http://localhost:3001/webhooks/evolution'),
   EVOLUTION_WEBHOOK_SECRET: z.string().optional(),

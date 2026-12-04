@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { container } from '../../container.js';
+import { env } from '../../shared/config/env.js';
 import { calculatePrice, type PlanName, type BillingPeriod } from './price-calculator.js';
 
 export const paymentRouter = Router();
@@ -37,6 +38,18 @@ async function getPriceFromDatabase(planName: string, billingPeriod: BillingPeri
 
 // POST /payments — cria pagamento (PIX ou cartão)
 paymentRouter.post('/', async (req: Request, res: Response) => {
+  // Pausa do serviço (FEAT-001): com a flag ligada o site fica como vitrine —
+  // os planos continuam visíveis, mas não se cria cobrança. `GET /price` e
+  // `GET /:orderId/status` seguem abertos para a página renderizar e para
+  // consultar um pagamento já existente.
+  if (env.SERVICO_PAUSADO) {
+    res.status(503).json({
+      code: 'servico_pausado',
+      error: 'As vendas estão temporariamente pausadas. Voltamos em breve.',
+    });
+    return;
+  }
+
   try {
     const parsed = createPaymentSchema.safeParse(req.body);
     if (!parsed.success) {

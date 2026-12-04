@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Loader2 } from "lucide-react"
+import { Loader2, PauseCircle } from "lucide-react"
 import { type Plan, type PlanKey } from "./constants"
 import { type CardFormData } from "./schema"
 import { CheckoutHeader } from "./checkout-header"
@@ -27,6 +27,8 @@ export function CheckoutContent() {
 
   const [plans, setPlans] = useState<Record<string, Plan>>({})
   const [isLoadingPlans, setIsLoadingPlans] = useState(true)
+  /** FEAT-001: serviço pausado → checkout vira vitrine (planos visíveis, sem cobrança). */
+  const [isServicoPausado, setIsServicoPausado] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>(
     searchParams.get("plan") || "solo"
   )
@@ -48,8 +50,9 @@ export function CheckoutContent() {
     ensureDeviceIdScript()
 
     fetchAvailablePlans()
-      .then((plansMap) => {
+      .then(({ plans: plansMap, servicoPausado }) => {
         setPlans(plansMap)
+        setIsServicoPausado(servicoPausado)
         if (!plansMap[selectedPlan] && Object.keys(plansMap).length > 0) {
           setSelectedPlan(Object.keys(plansMap)[0])
         }
@@ -221,22 +224,54 @@ export function CheckoutContent() {
           </div>
         )}
 
+        {/*
+          FEAT-001 — pausa do serviço: o site fica como vitrine. Os planos
+          continuam visíveis (CheckoutSummary abaixo) mas o formulário de
+          pagamento não é renderizado e o backend também recusa a cobrança (503).
+          Mostrar os dois lados evita a tela "quebrada": se o usuário insistir
+          por outro caminho, o backend barra.
+        */}
+        {isServicoPausado && (
+          <div className="max-w-2xl w-full mb-6 rounded-xl border border-amber-300/60 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-5 text-center">
+            <PauseCircle className="w-8 h-8 mx-auto mb-2 text-amber-600 dark:text-amber-400" />
+            <p className="font-semibold text-amber-900 dark:text-amber-200">
+              Vendas temporariamente pausadas
+            </p>
+            <p className="text-sm text-amber-800/90 dark:text-amber-200/80 mt-1">
+              Estamos ajustando o serviço e voltamos em breve. Os planos abaixo
+              continuam disponíveis para consulta.
+            </p>
+          </div>
+        )}
+
         <div className="w-full grid lg:grid-cols-5 gap-8 lg:gap-12">
           <div className="lg:col-span-3">
-            <PaymentForm
-              paymentMethod={paymentMethod}
-              isProcessing={isProcessing}
-              selectedInstallments={selectedInstallments}
-              planName={selectedPlan}
-              billingPeriod={isYearly ? "yearly" : "monthly"}
-              cardBin={cardBin}
-              amount={plan ? (isYearly ? plan.yearlyTotal / 100 : plan.priceMonthly / 100) : 0}
-              onMethodChange={setPaymentMethod}
-              onInstallmentsChange={setSelectedInstallments}
-              onCardBrandDetected={setDetectedCardBrand}
-              onCardBinChange={setCardBin}
-              onSubmit={handlePaymentSubmit}
-            />
+            {isServicoPausado ? (
+              <div className="bg-card border border-border rounded-2xl p-8 h-full flex flex-col items-center justify-center text-center">
+                <PauseCircle className="w-10 h-10 mb-3 text-muted-foreground" />
+                <p className="font-semibold text-foreground mb-1">Checkout indisponível</p>
+                <p className="text-sm text-muted-foreground max-w-sm">
+                  Não é possível concluir uma compra agora. Se você já pagou,
+                  guarde o código de ativação — ele continua válido e será
+                  atendido assim que voltarmos.
+                </p>
+              </div>
+            ) : (
+              <PaymentForm
+                paymentMethod={paymentMethod}
+                isProcessing={isProcessing}
+                selectedInstallments={selectedInstallments}
+                planName={selectedPlan}
+                billingPeriod={isYearly ? "yearly" : "monthly"}
+                cardBin={cardBin}
+                amount={plan ? (isYearly ? plan.yearlyTotal / 100 : plan.priceMonthly / 100) : 0}
+                onMethodChange={setPaymentMethod}
+                onInstallmentsChange={setSelectedInstallments}
+                onCardBrandDetected={setDetectedCardBrand}
+                onCardBinChange={setCardBin}
+                onSubmit={handlePaymentSubmit}
+              />
+            )}
           </div>
           <div className="lg:col-span-2">
             <CheckoutSummary

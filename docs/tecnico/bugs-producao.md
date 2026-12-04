@@ -416,4 +416,4 @@ await messageRepo.save(ownerLead.id, text, 'inbound');
 `pareceAutoResposta` **é** suficiente para o loop observado (o texto é sempre a mesma saudação), então
 não houve regressão — mas a lacuna é real e bloqueia a FEAT-001, que exige "persistir antes de silenciar".
 
-**Status:** aberto — ver `spec/FIX-018`.
+**Status:** **CORRIGIDO** em 05/12/2026 — inbound persistido antes do bloco de onboarding. Ver `spec/FIX-018`.

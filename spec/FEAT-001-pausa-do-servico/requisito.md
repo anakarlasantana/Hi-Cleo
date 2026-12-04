@@ -4,7 +4,7 @@ titulo: Pausa do servico mantendo o site como vitrine
 persona: operadora
 prioridade: ALTA
 origem: "05/12/2026. Necessidade operacional: silenciar a Cleo no WhatsApp (conter loop, conter consumo de IA, fazer manutencao) sem derrubar o site. A decisao de escopo foi C3: pausar TAMBEM o checkout -- o site fica no ar como vitrine, sem vender enquanto o atendimento estiver parado. Motivacao do C3: nao vender algo que nao pode ser entregue, ja que a ativacao depende do WhatsApp."
-estado: backlog
+estado: corrigido
 ---
 
 ## Historia
@@ -33,8 +33,11 @@ fazer manutencao sem derrubar o site e sem perder as mensagens que chegarem na j
 - **CA-3** -- Com a flag ligada, nenhuma resposta shall ser enviada no caminho do **dono**. Prova:
   teste -- `sendText` nao chamado.
 - **CA-4** -- A mensagem inbound shall ser persistida antes do silencio, nos dois caminhos. Prova:
-  teste -- `leadService.findOrCreate` chamado e `messageRepo.save` com `direction='inbound'`.
-  **Depende do FIX-018** para valer tambem durante o onboarding.
+  `pausa.test.ts` -- cliente: lead criado, `save(...,'inbound')` e `updateLastInteraction`; dono:
+  `save(...,'inbound')` com zero `sendText`. **Depende do FIX-018** para valer tambem no onboarding
+  (implementado na mesma rodada).
+  **Excecao declarada:** mensagem de ativacao (`ATIVAR-XXXX`) de quem ainda nao tem cadastro --
+  nao existe lead para vincular, entao nao ha onde persistir. Ver 'Limitacao conhecida'.
 - **CA-5** -- `POST /api/payments` shall responder **503** com `{ code: 'servico_pausado' }`. Prova:
   teste de controller.
 - **CA-6** -- O webhook do Mercado Pago shall processar normalmente com a flag ligada. Prova: teste --
@@ -49,6 +52,14 @@ fazer manutencao sem derrubar o site e sem perder as mensagens que chegarem na j
   em producao.
 - **CA-11** -- Com a flag desligada, o comportamento shall ser identico ao atual. Prova: suite completa
   verde com `SERVICO_PAUSADO=false`.
+
+## Limitacao conhecida
+
+- **Mensagem de ativacao durante a pausa nao e registrada.** O bloco de ativacao roda antes de
+  existir usuario/lead, e a pausa o intercepta. Como o checkout tambem esta pausado (C3), nao ha
+  novos compradores na janela; quem pagou antes precisa ser conferido na retomada (ver o runbook
+  `docs/tecnico/operacao-pausa-atendimento.md`). Alternativa descartada: deixar a ativacao fora da
+  pausa -- contradiz 'nenhuma resposta' e manteria a Cleo ativa justamente durante o incidente.
 
 ## Nao-objetivo
 

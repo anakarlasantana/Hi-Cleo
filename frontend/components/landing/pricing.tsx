@@ -87,7 +87,7 @@ function toDisplayPlan(catalog: typeof PLAN_CATALOG[number], apiPrice?: { monthl
   }
 }
 
-function PlanCard({ plan, isYearly, index }: { plan: DisplayPlan; isYearly: boolean; index: number }) {
+function PlanCard({ plan, isYearly, index, servicoPausado }: { plan: DisplayPlan; isYearly: boolean; index: number; servicoPausado?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [isVisible, setIsVisible] = useState(false)
 
@@ -184,21 +184,36 @@ function PlanCard({ plan, isYearly, index }: { plan: DisplayPlan; isYearly: bool
         </ul>
 
         {/* CTA */}
-        <Button
-          asChild
-          className={cn(
-            "w-full py-6 text-base font-semibold group",
-            plan.highlighted
-              ? "bg-white text-primary hover:bg-white/90 shadow-md"
-              : ""
-          )}
-          variant={plan.highlighted ? "secondary" : "default"}
-        >
-          <Link href={`/checkout?plan=${plan.name.toLowerCase()}&billing=${isYearly ? "yearly" : "monthly"}`}>
-            Assinar agora
-            <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </Button>
+        {servicoPausado ? (
+          // FEAT-001: com o serviço pausado o CTA não leva ao checkout — vender
+          // algo que não pode ser entregue (a ativação depende do WhatsApp) só
+          // gera reembolso. O botão fica visível para a vitrine não parecer
+          // quebrada.
+          <div className="space-y-2">
+            <Button disabled className="w-full py-6 text-base font-semibold" variant="secondary">
+              Vendas pausadas
+            </Button>
+            <p className="text-xs text-muted-foreground text-center">
+              Voltamos em breve. Dúvidas no WhatsApp.
+            </p>
+          </div>
+        ) : (
+          <Button
+            asChild
+            className={cn(
+              "w-full py-6 text-base font-semibold group",
+              plan.highlighted
+                ? "bg-white text-primary hover:bg-white/90 shadow-md"
+                : ""
+            )}
+            variant={plan.highlighted ? "secondary" : "default"}
+          >
+            <Link href={`/checkout?plan=${plan.name.toLowerCase()}&billing=${isYearly ? "yearly" : "monthly"}`}>
+              Assinar agora
+              <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   )
@@ -207,14 +222,17 @@ function PlanCard({ plan, isYearly, index }: { plan: DisplayPlan; isYearly: bool
 export function Pricing() {
   const [isYearly, setIsYearly] = useState(false)
   const [apiPrices, setApiPrices] = useState<Record<string, { monthlyCents: number; yearlyCents: number }>>({})
+  /** FEAT-001: serviço pausado → o CTA vira aviso e não leva ao checkout. */
+  const [servicoPausado, setServicoPausado] = useState(false)
 
   // Preços vêm da API (fonte única). Falha silenciosa → fallback do catálogo.
   useEffect(() => {
     let cancelled = false
 
     fetchAvailablePlans()
-      .then((plansMap) => {
+      .then(({ plans: plansMap, servicoPausado }) => {
         if (cancelled) return
+        setServicoPausado(servicoPausado)
         const prices: Record<string, { monthlyCents: number; yearlyCents: number }> = {}
         for (const [key, plan] of Object.entries(plansMap)) {
           prices[key] = { monthlyCents: plan.priceMonthly, yearlyCents: plan.yearlyTotal }
@@ -279,7 +297,7 @@ export function Pricing() {
         {/* Cards */}
         <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto items-start">
           {plans.map((plan, index) => (
-            <PlanCard key={index} plan={plan} isYearly={isYearly} index={index} />
+            <PlanCard key={index} plan={plan} isYearly={isYearly} index={index} servicoPausado={servicoPausado} />
           ))}
         </div>
 
