@@ -538,7 +538,20 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   const { messaging, sessionRepo, userRepo, exclusionRepo, leadService, messageRepo, ruleEngine } = container;
 
   const session = await sessionRepo.findByInstance(instance);
-  if (!session) return;
+  if (!session) {
+    // DESCARTE EXPLICITO, nao silencioso (FIX-010).
+    //
+    // `findByInstance` so devolve sessao com status 'active'. Se a sessao ficou
+    // `disconnected` por engano (webhook perdido num restart), a Cleo parava de
+    // responder TODO cliente e nada no log dizia isso -- o sintoma era "a Cleo
+    // nao responde" sem nenhum rastro. Em 05/12/2026 a sessao da dona ficou
+    // assim por 35 minutos.
+    container.logger.warn(
+      { module: 'processor', instance },
+      'mensagem descartada: instancia sem sessao ATIVA em whatsapp_sessions (ver /health e o monitor de conexao)',
+    );
+    return;
+  }
 
   const user = await userRepo.findById(session.user_id);
   if (!user) return;

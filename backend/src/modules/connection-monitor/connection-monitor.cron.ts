@@ -58,6 +58,31 @@ export function checkConnection(
   };
 }
 
+/**
+ * Decide o que fazer com o status de uma sessão.
+ *
+ * POR QUE existe uma reconciliação e não só o "marcar queda": em 05/12/2026 a
+ * sessão da dona ficou `disconnected` no banco enquanto a Evolution dizia
+ * `open` (o webhook `connection.update:open` se perdeu num restart do backend).
+ * Como `findByInstance` só aceita `status='active'`, o processor descartava
+ * TODA mensagem de cliente em silêncio -- o produto parava de atender e nada
+ * no log dizia isso.
+ *
+ * Regra: a Evolution é a fonte da verdade. Divergência é corrigida nos dois
+ * sentidos, e a correção é logada.
+ */
+export function decidirReconciliacao(
+  statusEvolucao: string,
+  statusBanco: string,
+): 'reativar' | 'desconectar' | 'nada' {
+  const aberta = statusEvolucao === 'open';
+  const ativaNoBanco = statusBanco === 'active';
+
+  if (aberta && !ativaNoBanco) return 'reativar';
+  if (!aberta && ativaNoBanco) return 'desconectar';
+  return 'nada';
+}
+
 export function startConnectionMonitor(deps: ConnectionMonitorDeps): CronJob {
   const { messaging, logger, instanceName, adminPhone } = deps;
   const log = logger.child({ module: 'monitor', instance: instanceName });
@@ -131,13 +156,29 @@ export function startConnectionMonitor(deps: ConnectionMonitorDeps): CronJob {
 export async function checkUserSession(
   deps: ConnectionMonitorDeps,
   log: any,
-  session: { user_id: string; instance_name: string },
+  session: { user_id: string; instance_name: string; status?: string },
 ): Promise<void> {
   const { messaging, instanceName, sessionRepo, userRepo, activationCodeRepo } = deps;
   if (!sessionRepo || !userRepo) return;
 
   try {
     const status = await messaging.getStatus(session.instance_name);
+
+    // Reconciliação: a Evolution é a fonte da verdade. Se ela diz `open` mas o
+    // banco está `disconnected`, reativar -- senão a Cleo fica muda para sempre
+    // (findByInstance filtra status='active'). Ver FIX-009.
+    const acao = decidirReconciliacao(status, session.status ?? 'active');
+    if (acao === 'reativar') {
+      await sessionRepo.activateSession({
+        userId: session.user_id,
+        instanceName: session.instance_name,
+      });
+      log.warn(
+        { userId: session.user_id, instance: session.instance_name, status },
+        'sessao estava dessincronizada (banco=disconnected, evolution=open) — reativada',
+      );
+      return;
+    }
 
     if (status !== 'close') return;
 
@@ -197,9 +238,25 @@ async function checkUserSessions(deps: ConnectionMonitorDeps, log: any): Promise
   const { sessionRepo, userRepo } = deps;
   if (!sessionRepo || !userRepo) return;
 
-  const activeSessions = await sessionRepo.listActiveSessions();
+  // TODAS as sessoes, nao apenas as ativas.
+  //
+  // POR QUE: uma sessao marcada `disconnected` por engano (webhook perdido
+  // durante restart do backend) e invisivel para `listActiveSessions()` -- o
+  // monitor nunca a revisita e ela fica morta para sempre, com o processor
+  // descartando toda mensagem de cliente (`if (!session) return`, FIX-009).
+  const sessoes = sessionRepo.listAllSessions
+    ? await sessionRepo.listAllSessions()
+    : (await sessionRepo.listActiveSessions()).map((s: any) => ({ ...s, status: 'active' }));
 
-  for (const session of activeSessions) {
+  let reativadas = 0;
+  let verificadas = 0;
+
+  for (const session of sessoes) {
+    verificadas += 1;
+    const antes = session.status;
     await checkUserSession(deps, log, session);
+    if (antes !== 'active') reativadas += 1;
   }
+
+  log.info({ verificadas, reativadas }, 'reconciliacao de sessoes');
 }

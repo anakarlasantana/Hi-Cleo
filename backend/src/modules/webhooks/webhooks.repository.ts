@@ -29,6 +29,20 @@ export class DrizzleSessionRepository implements SessionRepository {
     return { instance_name: data.instance_name, user_id: data.user_id };
   }
 
+  async listAllSessions(): Promise<Array<{ user_id: string; instance_name: string; status: string }>> {
+    const data = await db
+      .select({
+        user_id: whatsappSessions.userId,
+        instance_name: whatsappSessions.instanceName,
+        status: whatsappSessions.status,
+      })
+      .from(whatsappSessions);
+
+    return data
+      .filter((d): d is { user_id: string; instance_name: string; status: string } => d.user_id !== null)
+      .map((d) => ({ ...d, status: d.status ?? 'unknown' }));
+  }
+
   async listActiveSessions(): Promise<Array<{ user_id: string; instance_name: string }>> {
     const data = await db
       .select({ user_id: whatsappSessions.userId, instance_name: whatsappSessions.instanceName })
