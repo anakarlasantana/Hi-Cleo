@@ -5,6 +5,7 @@ persona: operadora
 prioridade: ALTA
 origem: "05/12/2026: quatro bugs chegaram em producao sem os 17 testes E2E pegarem -- BUG-011 (Cleo respondeu 'Vi que seu nome e Seu Nome'), BUG-012 (follow_ups = 0), BUG-013 (dono virou lead dele mesmo) e BUG-015 (negocio gravado com campos trocados). A causa e estrutural: os cenarios so exercitam conversa de CLIENTE, o judge avalia apenas a resposta (nao o proximo passo) e nenhum cenario testa o DONO nem o passar do tempo."
 estado: em-revisao
+legacy: true
 ---
 
 > **Nota de correção (05/12/2026):** a `origem` abaixo diz que o judge avalia

@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: MEDIA
 origem: "05/12/2026. O template pedia 'ATIVAR-XXXX | Seu Nome | Seu Negocio | Servicos que oferece | Horario de atendimento' sem marcar o que era substituivel. Em producao, users.name ficou 'Seu Nome' e businesses ficou com name=services='Engenheira de software'. O FIX-003 criou a guarda que rejeita o placeholder no parser, mas o texto continua convidando ao erro: a guarda protege o banco, nao ensina o comprador."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

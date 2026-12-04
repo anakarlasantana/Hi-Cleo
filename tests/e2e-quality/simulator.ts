@@ -322,16 +322,32 @@ export async function createTestUser(
     businessHours?: { start: string; end: string };
     /** Estado do trial no user (para testar o limite de respostas). */
     trialResponses?: { used: number; limit: number };
+    /**
+     * Dono da conta — presente = este usuário é COLABORADOR (sessão).
+     *
+     * FIX-019: colaborador NÃO tem perfil de negócio próprio; o negócio é da conta.
+     * Quando este campo vem preenchido, `createTestUser` não cria `businesses` —
+     * senão o cenário passaria por acidente, medindo o negócio do atendente em vez
+     * do negócio da conta (ver TEST-002 `prova_negativa`).
+     */
+    ownerUserId?: string;
   },
 ): Promise<string> {
   const db = getPool();
 
-  const userResult = await db.query(
-    `INSERT INTO users (phone, name, created_at)
-     VALUES ($1, $2, NOW())
-     RETURNING id`,
-    [phone, name],
-  );
+  const userResult = options?.ownerUserId
+    ? await db.query(
+        `INSERT INTO users (phone, name, owner_user_id, created_at)
+         VALUES ($1, $2, $3, NOW())
+         RETURNING id`,
+        [phone, name, options.ownerUserId],
+      )
+    : await db.query(
+        `INSERT INTO users (phone, name, created_at)
+         VALUES ($1, $2, NOW())
+         RETURNING id`,
+        [phone, name],
+      );
   const userId: string = userResult.rows[0].id;
 
   if (options?.onboardingComplete) {
@@ -370,7 +386,13 @@ export async function createTestUser(
     );
   }
 
-  if (options?.onboardingComplete) {
+  // Business profile: só para DONO.
+  //
+  // FIX-019: colaborador (ownerUserId presente) NÃO tem negócio próprio — o
+  // negócio é da conta dele. Criar um aqui faria o cenário de equipe passar por
+  // acidente: a Cleo responderia certo lendo o negócio do atendente, e o bug de
+  // resolver por `user.id` ficaria invisível.
+  if (options?.onboardingComplete && !options?.ownerUserId) {
     await db.query(
       `INSERT INTO businesses (id, user_id, name, type, tone_of_voice, target_audience,
        business_hours_start, business_hours_end, services, created_at)
@@ -382,6 +404,45 @@ export async function createTestUser(
   }
 
   return userId;
+}
+
+/**
+ * Lê o perfil de negócio de um usuário direto do banco.
+ *
+ * Usado pela AUTODEFESA dos cenários de equipe (TEST-002 CA-10): se o colaborador
+ * tiver business próprio, a asserção "respondeu com o negócio da conta" passaria
+ * por acidente — o teste estaria medindo a coisa errada.
+ */
+export async function getBusiness(userId: string): Promise<{ id: string; name: string | null; services: string | null } | null> {
+  const db = getPool();
+  const [linha] = await db.query(
+    `SELECT id, name, services FROM businesses WHERE user_id = $1 LIMIT 1`,
+    [userId],
+  ).then((r: any) => r.rows);
+
+  return linha ?? null;
+}
+
+/**
+ * Semeia UM cliente com nome/telefone explícitos.
+ *
+ * `seedClientLeads` cria sempre "Ana Souza"/"Bruno Lima" — inútil para provar
+ * vazamento entre contas, porque nome igual nos dois lados torna impossível dizer
+ * de quem é o cliente que apareceu na resposta.
+ */
+export async function seedClienteDoDono(
+  userId: string,
+  nome: string,
+  phone: string,
+  diasAtras = 0,
+): Promise<void> {
+  const db = getPool();
+  await db.query(
+    `INSERT INTO leads (id, user_id, name, phone, status, last_interaction, created_at)
+     VALUES (gen_random_uuid(), $1, $2, $3, 'new',
+             NOW() - ($4 || ' days')::interval, NOW() - ($4 || ' days')::interval)`,
+    [userId, nome, phone, String(diasAtras)],
+  );
 }
 
 /**

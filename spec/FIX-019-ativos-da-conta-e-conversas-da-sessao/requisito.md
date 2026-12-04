@@ -6,7 +6,7 @@ prioridade: CRITICA
 entidade_principal: conta
 fonte_de_verdade: "users.owner_user_id ?? users.id"
 prova_negativa: "colaborador sem business proprio responde com os dados da CONTA; se a resolucao usar users.id da sessao, a resposta sai generica e o teste falha"
-estado: aberto
+estado: em-revisao
 origem: "05/12/2026, ao modelar as personas de Equipe/Solo. O produto vende plano por NUMERO (Solo 1, Equipe 3, Empresa 8) e o dono e a ENTIDADE do negocio, nao uma sessao: os numeros sao dos atendentes e todos respondem com as mesmas regras. A doc se contradiz -- visao-geral.md:47 diz 'dono convida colaboradores para conectar mais WhatsApps' (negocio unico), enquanto regras-de-negocio.md:53 e :240 dizem 'business profile independente'. O codigo seguiu a segunda: message.processor.ts:850 faz getBusiness(user.id) do usuario DA SESSAO, e invites.service.ts:126 cria business proprio para o colaborador com name = businessType || NOME DA PESSOA e services undefined (o onboarding do colaborador tem 2 etapas: nome + horario). Mesma raiz em mais dois pontos: o catalogo de materiais vive no lead 'materials' do user.id (processor:394,1266) e slots/expiracao contam apenas sessoes do dono (plans.repository.countActiveUsers, cancellation.disconnectAllSessions). Como o dono nao e sessao em Equipe, a conta dele conta 0 e o limite de plano nunca e aplicado."
 ---
 
@@ -40,3 +40,28 @@ Como dona de um salao no plano Equipe, quero que **os numeros das minhas atenden
 - **Agregar conversas da equipe para o dono** -- decisao explicita: cada sessao ve apenas as suas (leitura A). Agregacao por conta e feature futura, nao este fix.
 - **Redesenhar o onboarding do colaborador** -- o formulario de 2 etapas continua; os campos de horario deixam de alimentar a resposta (o horario vem do negocio). Simplificar o formulario fica como follow-up.
 - **Multiplos negocios por conta** -- o produto nao suporta e nao vai suportar nesta rodada.
+
+## Validacao (05/12/2026)
+
+Implementado e provado por teste automatizado — **496 testes verdes**:
+
+| CA | Prova |
+| :-- | :--- |
+| CA-1 | `queue/conta-do-negocio.test.ts` — colaborador faz `getBusiness('dono-1')`; dono Solo faz `getBusiness('dono-1')` com o proprio id |
+| CA-2 | `shared/propriedade.test.ts` — proibe `findOrCreate(user.id, 'materials')` e `findByPhone(user.id, 'materials')` |
+| CA-3 | `shared/propriedade.test.ts` — proibe `createBusiness(collaborator.id` |
+| CA-4, CA-5, CA-6 | `plans/sessoes-da-conta.test.ts` — o `where` inclui `owner_user_id` |
+| CA-7 | `shared/propriedade.test.ts` — leads/follow-ups continuam por `user.id` |
+| CA-8 | `grep 'business profile independente'` -> 0 |
+| CA-9 | suite completa verde |
+
+### Pendencias de validacao
+
+- **E2E conversacional bloqueado por cota de IA.** Na rodada local, a Cleo
+  respondeu com o fallback degradado porque **todos os providers falharam**
+  (`Gemini 429`, Groq e DeepSeek ausentes no `.env.local`). O setup do cenario
+  foi validado no banco (conta com business, colaborador com `owner_user_id` e
+  **sem** business), mas a assercao "a resposta cita o preco" nao pode ser
+  avaliada sem IA. Ver `debitos-tecnicos.md` E4.
+- **Producao nao deployada.** O fix entra na proxima janela; hoje existe 1 conta
+  (Solo, sem colaborador), entao o comportamento atual nao muda.

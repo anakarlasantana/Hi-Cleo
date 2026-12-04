@@ -44,7 +44,8 @@
     "Frontend: chamadas HTTP apenas em services/; page.tsx MÍNIMO (só instancia componentes); lógica em componente container; hooks reutilizáveis em hooks/.",
     "Código e banco em inglês; comentários, documentação e UI em português.",
     "Migrations via Drizzle (db:generate/db:migrate); não altere schema sem migration.",
-    "Nunca commite segredos; .env é gitignored."
+    "Nunca commite segredos; .env é gitignored.",
+    "CONTA x SESSAO (FIX-019): ativo do NEGOCIO (business, catalogo de materiais, regras, slots) resolve pela CONTA users.owner_user_id ?? users.id, SEMPRE via contaDe(user). Conversas (leads, mensagens, follow_ups) resolvem pela SESSAO users.id. Pergunta de ouro: se o dono contratar mais um atendente, este dado deve ser o mesmo nos dois numeros? Sim -> conta, Nao -> sessao. Leia .harness/context/modelo-de-conta.md antes de planejar."
   ],
 
   // Commands run from the repo ROOT, so use cd into the subproject.

@@ -5,6 +5,7 @@ persona: cliente final (quem manda mensagem para o negocio)
 prioridade: MEDIA
 origem: "05/12/2026. O fallback de resposta ao cliente era 'Ola! Sou a assistente de ${ownerName}', sem o nome do produto. Quando ownerName era placeholder, saia 'Sou a assistente de Seu Nome' -- a marca do produto desaparecia e o cliente recebia um texto quebrado. Com o FIX-008 corrigindo a gravacao, o dado novo fica certo, mas o texto continua nao identificando a Cleo."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

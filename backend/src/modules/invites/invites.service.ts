@@ -131,18 +131,15 @@ export class InviteService {
       subscription_status: 'active',
     });
 
-    // Criar business profile independente.
-    // A Cleo gera respostas a partir deste perfil: sem tipo de negócio e tom de
-    // voz o colaborador recebia respostas genéricas (o onboarding pesado do dono
-    // não roda para colaboradores).
-    await this.userRepo.createBusiness(collaborator.id, {
-      name: collaboratorData.businessType || collaboratorData.name,
-      services: collaboratorData.businessType,
-      target_audience: collaboratorData.targetAudience,
-      tone_of_voice: collaboratorData.toneOfVoice ?? 'friendly_professional',
-      business_hours_start: collaboratorData.businessHoursStart,
-      business_hours_end: collaboratorData.businessHoursEnd,
-    });
+    // Sem perfil de negócio próprio.
+    //
+    // FIX-019: o NEGÓCIO é da conta, não da sessão. Criar um `business` aqui
+    // (com `name = businessType || nome da pessoa` e `services` vazio, porque o
+    // onboarding do colaborador tem 2 etapas) fazia a Cleo responder com um
+    // perfil vazio no número dele — resposta genérica mesmo com serviço e preço
+    // configurados pelo dono. O que era "workaround" virou o bug.
+    //
+    // A resolução agora passa por `contaDe(user)` no `message.processor`.
 
     // Marcar convite como aceito
     await this.inviteRepo.markAccepted(token, collaborator.id);

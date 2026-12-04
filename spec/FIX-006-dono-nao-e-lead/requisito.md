@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: ALTA
 origem: "05/12/2026: em producao, o unico registro em `leads` era a propria dona (phone 558591870847 = users.phone), criado por message.processor.ts:266 (`leadService.findOrCreate(user.id, phone, user.name || 'Dono')`). Isso polui a lista de clientes e, com o FIX-005 corrigido, faria a Cleo alertar sobre a dona como 'cliente sem resposta'."
 estado: corrigido
+legacy: true
 ---
 
 ## História

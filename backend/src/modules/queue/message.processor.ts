@@ -15,6 +15,7 @@ import { getDegradedReplyForClient, getDegradedReplyForOwner, type FallbackConte
 import { classifyClientMessage, classifyOwnerMessage } from '../ai/nodes/local-classifier.js';
 import { stripThinkingTags } from '../../shared/middleware/sanitize.js';
 import { normalizePhone } from '../../shared/utils/phone.js';
+import { contaDe } from '../../shared/utils/conta.js';
 import {
   buildHandoffNotice,
   buildHandoffReply,
@@ -391,7 +392,10 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
     }
 
     // Documentos, imagens e vídeos → salvar como material
-    const materialLead = await leadService.findOrCreate(user.id, 'materials', 'Materiais');
+    //
+    // FIX-019: o catálogo é do NEGÓCIO. Salvar em `user.id` fazia o material
+    // enviado pela atendente ficar invisível para o resto da equipe (e vice-versa).
+    const materialLead = await leadService.findOrCreate(contaDe(user), 'materials', 'Materiais');
     await messageRepo.saveWithMedia({
       leadId: materialLead.id,
       text: text || media.fileName || '[material]',
@@ -847,7 +851,11 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   }
 
   // Buscar dados do negócio para gerar resposta contextual
-  const business = await userRepo.getBusiness(user.id);
+  //
+  // FIX-019: o negócio é da CONTA, não da sessão. Num número de atendente,
+  // `user.id` é o colaborador — que não tem perfil próprio — e a resposta saía
+  // genérica mesmo com serviço e preço configurados pelo dono.
+  const business = await userRepo.getBusiness(contaDe(user));
   if (!business) return; // Sem dados do negócio = onboarding não completo, não responde
 
   // === GUARD: Trial — verificar se expirou ou atingiu limite de respostas ===
@@ -1279,7 +1287,9 @@ ${pending.slice(0, 10).map((l: any, i: number) => `${i + 1}. *${l.name}* (${l.ph
       const targetLead = leads[0];
 
       // Buscar materiais disponíveis
-      const materialLead = await leadService.findByPhone(user.id, 'materials');
+      // FIX-019: catálogo do NEGÓCIO (conta), não da sessão. `searchByName(user.id)`
+      // acima está certo: contatos são da sessão. Material não.
+      const materialLead = await leadService.findByPhone(contaDe(user), 'materials');
       if (!materialLead) return 'Você ainda não me enviou nenhum material. Mande o arquivo aqui primeiro!';
 
       const materials = await messageRepo.getMediaMessages(materialLead.id);

@@ -5,6 +5,7 @@ persona: operadora
 prioridade: CRITICA
 origem: "02/12/2026 o Hi Cleo nunca subiu em producao. As specs DEPLOY-001..005 cobrem infra, memoria, dominio, env e integracoes isoladamente; falta a prova de que a jornada comercial inteira funciona junta — landing -> checkout -> webhook -> ativacao -> onboarding -> QR -> Cleo respondendo — no dominio real, com o Affiliate intacto ao lado."
 estado: corrigido
+legacy: true
 ---
 
 ## História

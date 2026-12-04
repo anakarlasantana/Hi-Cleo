@@ -1,7 +1,28 @@
-import { eq, and, desc, count, inArray } from 'drizzle-orm';
+import { eq, and, or, desc, count, inArray } from 'drizzle-orm';
 import { db } from '../../shared/config/database.js';
 import { planLimits, whatsappSessions, users } from '../../shared/schema.js';
 import type { PlanLimit, PlanRepository } from './plans.port.js';
+
+/**
+ * Condição "as sessões desta CONTA".
+ *
+ * FIX-019: o plano é vendido por número e o **dono é a entidade**, não uma
+ * sessão. Contar só `whatsapp_sessions.user_id = dono` devolvia **0** numa conta
+ * Equipe (o dono não conecta nada), então `canAddUser` sempre respondia "pode" e
+ * convidar colaborador era ilimitado — o limite do plano não existia na prática.
+ *
+ * A conta é `owner_user_id ?? id`: inclui as sessões do próprio dono (caso Solo)
+ * e as dos colaboradores convidados por ele.
+ */
+function sessoesDaConta(userId: string) {
+  return or(
+    eq(whatsappSessions.userId, userId),
+    inArray(
+      whatsappSessions.userId,
+      db.select({ id: users.id }).from(users).where(eq(users.ownerUserId, userId)),
+    ),
+  );
+}
 
 /**
  * Ordem canônica da vitrine: **Solo (1) → Equipe (2) → Empresa (3)**.
@@ -65,7 +86,7 @@ export class DrizzlePlanRepository implements PlanRepository {
     const [result] = await db
       .select({ count: count() })
       .from(whatsappSessions)
-      .where(and(eq(whatsappSessions.userId, userId), eq(whatsappSessions.status, 'active')));
+      .where(and(sessoesDaConta(userId), eq(whatsappSessions.status, 'active')));
 
     return result?.count || 0;
   }
@@ -100,11 +121,15 @@ export class DrizzlePlanRepository implements PlanRepository {
   }
 
   async disconnectExcessUsers(userId: string, maxUsers: number): Promise<number> {
-    // Get all active sessions ordered by connected_at (most recent first)
+    // Get all active sessions of the ACCOUNT ordered by connected_at (most recent first)
+    //
+    // FIX-019: por conta, não por `user_id`. No downgrade Empresa(8) → Equipe(3),
+    // filtrar só o dono não desconectava nenhum colaborador — o serviço continuava
+    // acima do plano contratado.
     const sessions = await db
       .select({ id: whatsappSessions.id })
       .from(whatsappSessions)
-      .where(and(eq(whatsappSessions.userId, userId), eq(whatsappSessions.status, 'active')))
+      .where(and(sessoesDaConta(userId), eq(whatsappSessions.status, 'active')))
       .orderBy(desc(whatsappSessions.connectedAt));
 
     if (sessions.length <= maxUsers) return 0;

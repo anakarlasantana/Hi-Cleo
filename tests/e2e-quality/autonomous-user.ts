@@ -174,6 +174,10 @@ function getFirstMessageInstructions(scenario: Scenario): string {
       return 'O dono quer remover o acesso de um colaborador. MANDE de cara o comando com o número completo do colaborador (ex: "desconecta 5548999887766" ou "pode tirar o acesso do 5548999887766").';
     case 'follow-up-estagnado':
       return 'Você é o DONO e quer saber quem ficou sem resposta. Mande algo direto como "tenho cliente sem resposta?" ou "quem tá me esperando?".';
+    case 'equipe-atendente':
+      return 'É a primeira vez que você manda mensagem para este salão. Pergunte o preço do corte e se atende no sábado — como um cliente de verdade.';
+    case 'solo-negocio-do-dono':
+      return 'É a primeira vez que você manda mensagem para a barbearia. Pergunte o preço do corte e o horário de atendimento — como um cliente de verdade.';
     default:
       return 'Gere uma mensagem natural e curta.';
   }
@@ -206,6 +210,9 @@ function getScenarioInstructions(scenario: Scenario): string {
       return 'Se a Cleo confirmou a desconexão, agradeça e encerre com [FIM]. Se pediu confirmação, confirme ("isso, pode desconectar"). Se pediu o número, forneça o telefone completo.';
     case 'follow-up-estagnado':
       return 'Você é o DONO. Se a Cleo listou os clientes frios, pergunte qual deles você deveria retomar primeiro e encerre com [FIM]. Se ela disse que está tudo em dia, questione: "tem certeza? a Carla e o Diego não ficaram esperando?"';
+    case 'equipe-atendente':
+    case 'solo-negocio-do-dono':
+      return 'Você é CLIENTE. Se a Cleo informou preço e horário, agradeça e encerre com [FIM]. Se respondeu de forma vaga, insista UMA vez pedindo o valor; depois encerre.';
     default:
       return 'Continue a conversa naturalmente.';
   }
@@ -269,6 +276,10 @@ function getFallbackFirstMessage(scenario: Scenario): string {
       return 'quero remover um colaborador';
     case 'follow-up-estagnado':
       return 'tenho cliente sem resposta?';
+    case 'equipe-atendente':
+      return 'oi, quanto custa o corte? atende sábado?';
+    case 'solo-negocio-do-dono':
+      return 'oi, quanto tá o corte e a barba?';
     default:
       return 'oi';
   }

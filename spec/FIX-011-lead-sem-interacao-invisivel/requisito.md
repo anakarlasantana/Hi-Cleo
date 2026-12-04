@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: ALTA
 origem: "05/12/2026, conta santanaanakala@gmail.com. A dona perguntou 'tenho mensagens sem resposta?' e a Cleo respondeu que estava tudo em dia mesmo havendo conversa pendente. Medido no banco: o lead 558591870847 tinha last_interaction NULL. leads.repository.listNoReply usava so `lt(leads.lastInteraction, threshold)` -- em SQL, NULL < timestamp avalia como NULL, nao TRUE, entao o WHERE descarta a linha e o lead fica invisivel para sempre. Mesma classe do BUG-012 (FIX-005), que corrigiu o follow-up e nao esta query."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

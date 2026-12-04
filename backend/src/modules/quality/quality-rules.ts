@@ -92,11 +92,28 @@ export function avaliarResposta(texto: string): {
  * CA-1 do TEST-001: toda persona precisa declarar o que o CLIENTE deve entender
  * que acontece depois. Sem isso o judge não tem contra o que comparar.
  */
+/**
+ * Papel do usuário que o CENÁRIO monta — não da persona.
+ *
+ * A persona é quem manda a mensagem. Nos cenários de cliente, ela fala com um
+ * número do negócio; este campo diz de quem é esse número:
+ *
+ *   'dono'      → conta Solo: o número é do próprio dono (que é a conta e a sessão)
+ *   'atendente' → conta Equipe/Empresa: o número é de um colaborador (sessão),
+ *                 e o negócio continua sendo o da conta
+ *
+ * FIX-019 / TEST-002: declarar `atendente` e criar usuário sem `owner_user_id`
+ * monta um "dono disfarçado"; declarar `dono` e criar colaborador testa a
+ * entidade errada. Nos dois casos o teste mediria outra coisa — e passaria verde.
+ */
+export type PapelDaPersona = 'dono' | 'atendente';
+
 export interface PersonaLike {
   name?: string;
   scenario?: string;
   description?: string;
   expectativaProximoPasso?: string;
+  papel?: string;
 }
 
 export function validarPersona(persona: PersonaLike): string[] {
@@ -105,5 +122,40 @@ export function validarPersona(persona: PersonaLike): string[] {
   if (!persona.scenario?.trim()) erros.push('scenario vazio');
   if (!persona.description?.trim()) erros.push('description vazia');
   if (!persona.expectativaProximoPasso?.trim()) erros.push('expectativaProximoPasso ausente');
+  if (!persona.papel?.trim()) {
+    erros.push('papel ausente (dono|atendente) — sem ele o cenário pode montar a entidade errada');
+  } else if (persona.papel !== 'dono' && persona.papel !== 'atendente') {
+    erros.push(`papel inválido: "${persona.papel}" (use dono|atendente)`);
+  }
+  return erros;
+}
+
+/**
+ * O cenário montou a entidade que a persona declara?
+ *
+ * Chamado no setup, ANTES da primeira mensagem: falhar aqui é barato; falhar no
+ * fim é um relatório enganoso.
+ */
+export function validarPapelDaPersona(
+  papel: PapelDaPersona,
+  usuarioCriado: { ownerUserId?: string | null; id?: string },
+): string[] {
+  const temDono = Boolean(usuarioCriado.ownerUserId);
+  const erros: string[] = [];
+
+  if (papel === 'atendente' && !temDono) {
+    erros.push(
+      'persona é ATENDENTE mas o usuário criado não tem owner_user_id — ' +
+      'o harness montou um dono disfarçado (use createTestUser({ ownerUserId }))',
+    );
+  }
+
+  if (papel === 'dono' && temDono) {
+    erros.push(
+      'persona é DONO mas o usuário criado tem owner_user_id — ' +
+      'é um colaborador sendo testado como dono',
+    );
+  }
+
   return erros;
 }

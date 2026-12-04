@@ -123,7 +123,7 @@ describe('personas.json — toda persona declara a expectativa de próximo passo
       'subscription_expired', 'subscription_renewal', 'cancellation_flow',
       'disconnect_collaborator', 'client_outside_hours', 'trial_limit_reached',
       'client_unknown_question', 'client_multi_request', 'client_sticker',
-      'client_opt_out', 'follow-up-estagnado',
+      'client_opt_out', 'follow-up-estagnado', 'equipe-atendente', 'solo-negocio-do-dono',
     ]);
 
     const invalidos = personas

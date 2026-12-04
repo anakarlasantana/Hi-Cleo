@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: CRITICA
 origem: "05/12/2026, conta santanaanakala@gmail.com. Medido no banco e no log: 14:07:39 inbound 'Ola! Sou a assistente de Seu Nome...', 14:07:40 outbound 'Nao entendi bem', 14:07:43 inbound (mesma saudacao), 14:07:44 outbound, 14:07:47 inbound. Dois robos conversando entre si. Cada volta e uma chamada de IA (~8,7 s de processamento), inunda o numero e aumenta risco de ban. Qualquer dono com mensagem de saudacao ou ausencia do WhatsApp Business ativa entra nisso -- nao e caso isolado."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

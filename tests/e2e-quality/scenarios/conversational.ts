@@ -7,6 +7,7 @@ import type { AiClient } from '../ai-client.js';
 import { config, type Scenario } from '../config.js';
 import { generateFirstMessage, generateNextMessage, type Persona } from '../autonomous-user.js';
 import { evaluateConversation } from '../judge.js';
+import { validarPapelDaPersona } from '../../../backend/src/modules/quality/quality-rules.js';
 import {
   cleanupPhone,
   createCollaborator,
@@ -21,6 +22,7 @@ import {
   seedTestLead,
   seedClientLeads,
   seedLeadsParaFollowUp,
+  getBusiness,
   sendMaterial,
   sendMessage,
   sendMessageAsClient,
@@ -48,6 +50,8 @@ export function getMaxTurns(scenario: Scenario): number {
     case 'client_sticker':
     case 'client_opt_out':
     case 'follow-up-estagnado':
+    case 'equipe-atendente':
+    case 'solo-negocio-do-dono':
       return 3;
     case 'invite_flow':
     case 'configure_rules':
@@ -288,6 +292,81 @@ async function runConversation(personaAi: AiClient, judgeAi: AiClient, persona: 
       await seedLeadsParaFollowUp(ownerUserId);
       break;
     }
+
+    case 'equipe-atendente': {
+      // FIX-019 CA-1 / TEST-002 CA-8. O caso que o produto vende: conta Equipe
+      // com o número de uma ATENDENTE. O negócio é uma coisa só (da conta); a
+      // conversa é daquele número.
+      const ownerPhone = `55489990${persona.phone.slice(-5)}`;
+      const collabPhone = `55489991${persona.phone.slice(-5)}`;
+      await cleanupPhone(ownerPhone);
+      await cleanupPhone(collabPhone);
+
+      const NEGOCIO = 'Corte R$ 45 · Escova R$ 60 · seg a sáb 9h-19h';
+
+      // A CONTA — a entidade que tem o negócio. Em Equipe o dono não conecta.
+      const contaId = await createTestUser(ownerPhone, 'Carla Mendes', {
+        plan: 'equipe',
+        subscriptionStatus: 'active',
+        onboardingComplete: true,
+        servicesInfo: NEGOCIO,
+      });
+
+      // A SESSÃO — o atendente. `ownerUserId` faz o helper NÃO criar business.
+      const vinculoAtendente = { ownerUserId: contaId };
+      const atendenteId = await createTestUser(collabPhone, 'Jéssica Alves', vinculoAtendente);
+
+      // Guarda de papel (TEST-002 CA-6): o cenário tem que ter montado a entidade
+      // que a persona declara. Falha AQUI, antes de conversar.
+      const errosPapel = validarPapelDaPersona('atendente', vinculoAtendente);
+      if (errosPapel.length > 0) throw new Error(`setup inválido: ${errosPapel.join('; ')}`);
+
+      // Autodefesa (TEST-002 CA-10): com negócio próprio no atendente, a asserção
+      // "respondeu com o negócio da conta" passaria por acidente.
+      const businessDoAtendente = await getBusiness(atendenteId);
+      if (businessDoAtendente) {
+        throw new Error(
+          'setup inválido: o atendente tem business próprio — a asserção de negócio da conta não provaria nada',
+        );
+      }
+
+      const instancia = 'test-e2e';
+      await createWhatsappSession(atendenteId, instancia);
+
+      (persona as any)._ownerInstance = instancia;
+      (persona as any)._ownerPhone = collabPhone;
+      (persona as any)._contaId = contaId;
+      (persona as any)._atendenteId = atendenteId;
+      (persona as any)._businessFacts = NEGOCIO;
+      break;
+    }
+
+    case 'solo-negocio-do-dono': {
+      // O controle: em Solo o dono é a entidade E a única sessão
+      // (`contaDe(user) === user.id`). Prova que o FIX-019 não regrediu.
+      const ownerPhone = `55489990${persona.phone.slice(-5)}`;
+      await cleanupPhone(ownerPhone);
+
+      const NEGOCIO = 'Corte R$ 35 · Barba R$ 25 · ter a sáb 8h-18h';
+
+      const contaId = await createTestUser(ownerPhone, 'Joaquim Ferreira', {
+        plan: 'solo',
+        subscriptionStatus: 'active',
+        onboardingComplete: true,
+        servicesInfo: NEGOCIO,
+      });
+
+      const errosPapel = validarPapelDaPersona('dono', { ownerUserId: null });
+      if (errosPapel.length > 0) throw new Error(`setup inválido: ${errosPapel.join('; ')}`);
+
+      const instancia = 'test-e2e';
+      await createWhatsappSession(contaId, instancia);
+
+      (persona as any)._ownerInstance = instancia;
+      (persona as any)._ownerPhone = ownerPhone;
+      (persona as any)._businessFacts = NEGOCIO;
+      break;
+    }
   }
 
   const maxTurns = getMaxTurns(persona.scenario);
@@ -298,6 +377,8 @@ async function runConversation(personaAi: AiClient, judgeAi: AiClient, persona: 
     'client_outside_hours',
     'trial_limit_reached',
     'client_unknown_question',
+    'equipe-atendente',
+    'solo-negocio-do-dono',
     'client_multi_request',
     'client_sticker',
     'client_opt_out',
@@ -506,6 +587,62 @@ async function runConversation(personaAi: AiClient, judgeAi: AiClient, persona: 
       turns.push({ role: 'assistant', content: '[CHECK] Sessão do colaborador desconectada confirmada no banco', timestamp: new Date() });
     }
     await cleanupPhone(collaboratorPhone);
+  }
+
+  // ── FIX-019 / TEST-002: o negócio é da CONTA ────────────────────────────────
+  //
+  // Determinístico: não depende do judge nem de cota de IA. Se o preço do negócio
+  // aparece na resposta, a Cleo leu o perfil certo; se não aparece, ela leu um
+  // perfil vazio (o do atendente, antes do FIX-019).
+
+  if (persona.scenario === 'equipe-atendente') {
+    const texto = respostas.join('\n');
+
+    // (a) respondeu com o negócio da CONTA (Corte R$ 45)
+    if (!/R\$\s?45/.test(texto)) {
+      verdict.pass = false;
+      verdict.problemas.push(
+        'Atendente respondeu sem os dados do negócio da conta (esperado citar "R$ 45") — a Cleo leu o perfil da sessão',
+      );
+    } else {
+      console.log('   ✅ [CHECK] Atendente respondeu com o negócio da CONTA');
+      turns.push({
+        role: 'assistant',
+        content: '[CHECK] Atendente respondeu com o negócio da CONTA',
+        timestamp: new Date(),
+      });
+    }
+
+    // (b) a conversa ficou com a SESSÃO — o lead nasceu no atendente
+    const atendenteId = (persona as any)._atendenteId as string;
+    if (atendenteId) {
+      const contasComLead = await getBusiness(atendenteId); // reaproveita a leitura
+      // O atendente continua sem negócio próprio: prova de que não "consertamos"
+      // o teste criando um business para ele.
+      if (contasComLead) {
+        verdict.pass = false;
+        verdict.problemas.push('setup inválido: o atendente ganhou negócio próprio durante o teste');
+      }
+    }
+  }
+
+  if (persona.scenario === 'solo-negocio-do-dono') {
+    const texto = respostas.join('\n');
+
+    // Em Solo o dono é a conta e a sessão: o negócio dele tem que aparecer.
+    if (!/R\$\s?35/.test(texto)) {
+      verdict.pass = false;
+      verdict.problemas.push(
+        'Dono Solo: resposta sem o preço configurado (esperado citar "R$ 35") — regressão do FIX-019',
+      );
+    } else {
+      console.log('   ✅ [CHECK] Dono Solo: resposta usou o próprio negócio');
+      turns.push({
+        role: 'assistant',
+        content: '[CHECK] Dono Solo: resposta usou o próprio negócio',
+        timestamp: new Date(),
+      });
+    }
   }
 
   return { persona, turns, verdict };

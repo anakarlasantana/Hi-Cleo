@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: ALTA
 origem: "05/12/2026, dados de producao: businesses.name = 'Engenheira de software', type = '' e services = 'Engenheira de software' (duplicado). O dono declarou a PROFISSAO e o sistema nao separou nome do negocio, tipo e servicos. A Cleo monta o contexto da IA com esses campos, entao atende com informacao errada e nao consegue oferecer o servico certo."
 estado: corrigido
+legacy: true
 ---
 
 ## História

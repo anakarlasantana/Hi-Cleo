@@ -50,7 +50,9 @@ export type Scenario =
   | 'client_multi_request'
   | 'client_sticker'
   | 'client_opt_out'
-  | 'follow-up-estagnado';
+  | 'follow-up-estagnado'
+  | 'equipe-atendente'
+  | 'solo-negocio-do-dono';
 
 /** Tipo de avaliação para cada cenário */
 export type EvaluationType = 'llm_judge' | 'deterministic' | 'hybrid';
@@ -202,6 +204,24 @@ export const scenarios: ScenarioMeta[] = [
     // conversa pendente.
     name: 'follow-up-estagnado',
     description: 'Dono pergunta quem está sem resposta com lead de last_interaction NULL e conversa de 3 dias atrás',
+    requiresSpecialSetup: true,
+    evaluationType: 'hybrid',
+  },
+  {
+    // FIX-019 CA-1 / TEST-002 CA-8. O caso que o produto vende: uma conta Equipe
+    // com o número de uma atendente. O negócio é UM (da conta); a conversa é
+    // daquele número. Antes do fix a Cleo usava o perfil da sessão — vazio — e
+    // respondia genérico mesmo com preço e serviço configurados pela dona.
+    name: 'equipe-atendente',
+    description: 'Cliente fala no número do ATENDENTE de uma conta Equipe e a Cleo responde com o negócio da conta',
+    requiresSpecialSetup: true,
+    evaluationType: 'hybrid',
+  },
+  {
+    // O controle: em Solo o dono é a entidade E a única sessão. Prova que o
+    // FIX-019 não regrediu o caminho mais comum (contaDe(user) === user.id).
+    name: 'solo-negocio-do-dono',
+    description: 'Dono Solo atende no próprio número; cliente recebe os dados dele e o dono é avisado',
     requiresSpecialSetup: true,
     evaluationType: 'hybrid',
   },

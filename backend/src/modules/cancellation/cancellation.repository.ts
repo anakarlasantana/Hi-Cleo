@@ -1,4 +1,4 @@
-import { eq, and, desc, lte, isNull, inArray } from 'drizzle-orm';
+import { eq, and, or, desc, lte, isNull, inArray } from 'drizzle-orm';
 import { db } from '../../shared/config/database.js';
 import { cancellations, users, whatsappSessions, messages, leads, followUps, rules } from '../../shared/schema.js';
 import type { Cancellation, CancellationRepository, UserSubscription } from './cancellation.port.js';
@@ -101,10 +101,25 @@ export class DrizzleCancellationRepository implements CancellationRepository {
   }
 
   async disconnectAllSessions(userId: string): Promise<void> {
+    // FIX-019: "TODAS as sessões" inclui as dos colaboradores (regra de negócio
+    // §9: ao expirar a assinatura, desconecta owner + colaboradores). Filtrando só
+    // `user_id = dono`, quem estava no número do colaborador continuava sendo
+    // atendido de graça depois da expiração.
     await db
       .update(whatsappSessions)
       .set({ status: 'disconnected' })
-      .where(and(eq(whatsappSessions.userId, userId), eq(whatsappSessions.status, 'active')));
+      .where(
+        and(
+          or(
+            eq(whatsappSessions.userId, userId),
+            inArray(
+              whatsappSessions.userId,
+              db.select({ id: users.id }).from(users).where(eq(users.ownerUserId, userId)),
+            ),
+          ),
+          eq(whatsappSessions.status, 'active'),
+        ),
+      );
   }
 
   async findExpiredSubscriptions(): Promise<Cancellation[]> {

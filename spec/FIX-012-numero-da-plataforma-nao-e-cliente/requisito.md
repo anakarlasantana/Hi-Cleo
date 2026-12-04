@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: MEDIA
 origem: "05/12/2026, conta santanaanakala@gmail.com. O banco tinha o lead 558597914065 'Cleo - Secretaria virtual'. Quando a Cleo avisa o dono sobre um cliente novo, o WhatsApp entrega a mensagem em todos os dispositivos -- e a instancia conectada do dono enxerga o numero da Cleo como remetente, criando um 'cliente' que e a propria plataforma. O filtro existing (withoutOwnerLead) so excluia o numero do dono. Com o FIX-011 corrigido, a Cleo apareceria em no_reply como cliente esperando retorno -- e a Cleo responderia a propria notificacao, alimentando loop entre as duas instancias."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

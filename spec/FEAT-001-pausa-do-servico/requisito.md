@@ -5,6 +5,7 @@ persona: operadora
 prioridade: ALTA
 origem: "05/12/2026. Necessidade operacional: silenciar a Cleo no WhatsApp (conter loop, conter consumo de IA, fazer manutencao) sem derrubar o site. A decisao de escopo foi C3: pausar TAMBEM o checkout -- o site fica no ar como vitrine, sem vender enquanto o atendimento estiver parado. Motivacao do C3: nao vender algo que nao pode ser entregue, ja que a ativacao depende do WhatsApp."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

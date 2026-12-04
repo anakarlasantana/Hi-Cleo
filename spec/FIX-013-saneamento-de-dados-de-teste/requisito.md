@@ -5,6 +5,7 @@ persona: operador/desenvolvedor
 prioridade: BAIXA
 origem: "05/12/2026, apos o teste ponta a ponta de 04-05/12. Relatorio em producao: 2 leads que sao a plataforma (558597914065 Cleo, 558591870847 dono), 2 usuarios com nome que e rotulo do template (santanaanakala@gmail.com 'Seu Nome' e teste-deploy@hicleo.com.br vazio), 1 negocio colapsado (name=services='Engenheira de software') e 2 leads de fixture ('Cliente Teste', 'Robo'). Sem limpeza, a propria conta usada para validar fica ilegivel e mascara bugs reais."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

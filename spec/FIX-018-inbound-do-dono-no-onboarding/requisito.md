@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: MEDIA
 origem: "05/12/2026, levantamento do FIX-017 e da FEAT-001. Em message.processor.ts, handleSecretaryMessage so salva o inbound do dono na linha 383, depois do bloco de onboarding. Como o onboarding faz `return` na linha ~309, TODA mensagem do dono durante o onboarding fica fora de `messages`: so a resposta da Cleo (via respond) e salva. Consequencias: historico unilateral (o dono nao ve o que escreveu), recentOwnerHistory sem as falas dele e a guarda de repeticao do FIX-017 sem historico nessa fase."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

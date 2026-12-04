@@ -5,6 +5,7 @@ persona: operadora
 prioridade: MEDIA
 origem: "02/12/2026 conectar a Cleo exigiu tunel SSH (ssh -L 8080:<ip-do-container>:8080) + login no Evolution Manager. No caminho, a API Key foi copiada do .env LOCAL do notebook (5e2d6157...) em vez do servidor (e5e292bb...), resultando em 'invalid credentials'. O IP do container (172.18.0.6) muda a cada recriacao, e o compose de producao nao publica a 8080. Nao existe nenhum caminho documentado no produto para o operador conectar a 'secretary'."
 estado: corrigido
+legacy: true
 ---
 
 ## História

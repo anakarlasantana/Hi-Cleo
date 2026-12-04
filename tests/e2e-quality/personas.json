@@ -3,120 +3,154 @@
     "name": "Carla Mendes",
     "scenario": "onboarding",
     "description": "Dona de salão de beleza, acabou de pagar e vai ativar a Cleo pela primeira vez. Não é muito técnica mas sabe usar WhatsApp bem.",
-    "expectativaProximoPasso": "Saber que a proxima etapa e escanear o QR Code na tela do computador, com o codigo de ativacao ja aplicado."
+    "expectativaProximoPasso": "Saber que a proxima etapa e escanear o QR Code na tela do computador, com o codigo de ativacao ja aplicado.",
+    "papel": "dono"
   },
   {
     "name": "Ricardo Silva",
     "scenario": "client_message",
     "description": "Cliente de uma barbearia que quer saber o preço do corte e se atende no sábado. Manda mensagens curtas e informais.",
-    "expectativaProximoPasso": "Saber que a Cleo registrou o contato e que o dono vai responder ou acompanhar."
+    "expectativaProximoPasso": "Saber que a Cleo registrou o contato e que o dono vai responder ou acompanhar.",
+    "papel": "dono"
   },
   {
     "name": "Fernanda Costa",
     "scenario": "owner_command",
     "description": "Dona de clínica de estética, quer ver quantos clientes novos teve hoje e quem está sem resposta.",
-    "expectativaProximoPasso": "Saber o resultado do comando e qual o proximo passo pratico (ex.: o que fazer com os leads listados)."
+    "expectativaProximoPasso": "Saber o resultado do comando e qual o proximo passo pratico (ex.: o que fazer com os leads listados).",
+    "papel": "dono"
   },
   {
     "name": "Lucas Oliveira",
     "scenario": "edge_case",
     "description": "Jovem que manda mensagens vagas, muda de assunto, usa gírias e testa os limites do bot. Pode mandar emoji solto ou mensagem sem contexto.",
-    "expectativaProximoPasso": "Saber o que fazer quando algo nao foi entendido, sem ficar em silencio."
+    "expectativaProximoPasso": "Saber o que fazer quando algo nao foi entendido, sem ficar em silencio.",
+    "papel": "dono"
   },
   {
     "name": "Ana Paula Rocha",
     "scenario": "trial_flow",
     "description": "Nutricionista que acabou de ativar o trial de 7 dias. Quer testar se a Cleo realmente funciona mandando mensagens de teste.",
-    "expectativaProximoPasso": "Saber que o periodo de teste comecou e como continuar depois."
+    "expectativaProximoPasso": "Saber que o periodo de teste comecou e como continuar depois.",
+    "papel": "dono"
   },
   {
     "name": "Marcos Ferreira",
     "scenario": "invite_flow",
     "description": "Dono de oficina mecânica com plano Equipe. Quer convidar seu atendente para também usar a Cleo.",
-    "expectativaProximoPasso": "Saber que o convite foi gerado e que o colaborador precisa abrir o link e escanear o QR."
+    "expectativaProximoPasso": "Saber que o convite foi gerado e que o colaborador precisa abrir o link e escanear o QR.",
+    "papel": "dono"
   },
   {
     "name": "Juliana Santos",
     "scenario": "prospection_response",
     "description": "Ex-trial que recebeu mensagem de prospecção. Está interessada mas quer saber o preço antes de decidir.",
-    "expectativaProximoPasso": "Saber qual e o link para assinar e que pode tirar duvidas ali mesmo."
+    "expectativaProximoPasso": "Saber qual e o link para assinar e que pode tirar duvidas ali mesmo.",
+    "papel": "dono"
   },
   {
     "name": "Pedro Almeida",
     "scenario": "material_flow",
     "description": "Personal trainer que quer enviar o PDF do treino para o aluno João (contato já existente). Diz o nome do contato na primeira mensagem.",
-    "expectativaProximoPasso": "Saber que o material foi enviado e para quem."
+    "expectativaProximoPasso": "Saber que o material foi enviado e para quem.",
+    "papel": "dono"
   },
   {
     "name": "Maria Souza",
     "scenario": "local_classifier",
     "description": "Cliente idosa que só manda 'bom dia' e espera uma resposta educada. Mensagens simples e curtas.",
-    "expectativaProximoPasso": "Saber que o comando foi interpretado e o que foi executado."
+    "expectativaProximoPasso": "Saber que o comando foi interpretado e o que foi executado.",
+    "papel": "dono"
   },
   {
     "name": "Bruno Nascimento",
     "scenario": "configure_rules",
     "description": "Dono de pet shop que quer mudar o horário de atendimento da Cleo para não responder nos domingos.",
-    "expectativaProximoPasso": "Saber que a regra foi salva e como testar ou desfazer."
+    "expectativaProximoPasso": "Saber que a regra foi salva e como testar ou desfazer.",
+    "papel": "dono"
   },
   {
     "name": "Ricardo Teixeira",
     "scenario": "disconnect_collaborator",
     "description": "Dono de distribuidora com plano Equipe. Precisa remover o acesso de um colaborador que saiu da empresa e pede à Cleo diretamente pelo chat.",
-    "expectativaProximoPasso": "Saber que a conexao foi encerrada e que a vaga do plano foi liberada."
+    "expectativaProximoPasso": "Saber que a conexao foi encerrada e que a vaga do plano foi liberada.",
+    "papel": "dono"
   },
   {
     "name": "Beatriz Almeida",
     "scenario": "client_outside_hours",
     "description": "Cliente que manda mensagem tarde da noite querendo saber preço e horário; espera ser avisada de quando o negócio retorna.",
-    "expectativaProximoPasso": "Saber quando sera atendido (proximo horario de funcionamento)."
+    "expectativaProximoPasso": "Saber quando sera atendido (proximo horario de funcionamento).",
+    "papel": "dono"
   },
   {
     "name": "Carlos Menezes",
     "scenario": "trial_limit_reached",
     "description": "Cliente de um negócio cujo dono está em trial e já atingiu o limite de respostas automáticas; pergunta preço do serviço.",
-    "expectativaProximoPasso": "Saber que o limite do teste acabou e como assinar para continuar."
+    "expectativaProximoPasso": "Saber que o limite do teste acabou e como assinar para continuar.",
+    "papel": "dono"
   },
   {
     "name": "Patrícia Gomes",
     "scenario": "client_unknown_question",
     "description": "Cliente pergunta algo que o negócio não informou (ex: faz unha em gel?), espera uma resposta honesta.",
-    "expectativaProximoPasso": "Saber que a duvida foi registrada e que alguem vai responder."
+    "expectativaProximoPasso": "Saber que a duvida foi registrada e que alguem vai responder.",
+    "papel": "dono"
   },
   {
     "name": "Rodrigo Barros",
     "scenario": "client_multi_request",
     "description": "Cliente objetivo: pergunta o preço do corte E se atende no sábado na mesma mensagem.",
-    "expectativaProximoPasso": "Saber que todos os pedidos foram tratados, um por um."
+    "expectativaProximoPasso": "Saber que todos os pedidos foram tratados, um por um.",
+    "papel": "dono"
   },
   {
     "name": "Tiago Nunes",
     "scenario": "client_sticker",
     "description": "Cliente jovem que manda uma figurinha como primeira mensagem e, em seguida, pergunta o preço do corte.",
-    "expectativaProximoPasso": "Receber resposta mesmo sem texto (a Cleo nao pode sumir com figurinha)."
+    "expectativaProximoPasso": "Receber resposta mesmo sem texto (a Cleo nao pode sumir com figurinha).",
+    "papel": "dono"
   },
   {
     "name": "Larissa Prado",
     "scenario": "client_opt_out",
     "description": "Cliente que pede para não receber mais mensagens e depois volta a escrever mudando de ideia.",
-    "expectativaProximoPasso": "Saber que nao sera mais contatado e como voltar atras."
+    "expectativaProximoPasso": "Saber que nao sera mais contatado e como voltar atras.",
+    "papel": "dono"
   },
   {
     "name": "Ana Karla",
     "scenario": "onboarding",
     "description": "Engenheira de software, acabou de pagar o plano Solo. Perfil do WhatsApp e 'Ana Karla'. Escreve de forma direta, manda audio quando esta na correria e espera que a Cleo a chame pelo nome que ja aparece no WhatsApp.",
-    "expectativaProximoPasso": "Ser chamada pelo nome do WhatsApp (nunca 'Seu Nome'), concluir o onboarding e receber o link de conexao COM o codigo para escanear o QR Code."
+    "expectativaProximoPasso": "Ser chamada pelo nome do WhatsApp (nunca 'Seu Nome'), concluir o onboarding e receber o link de conexao COM o codigo para escanear o QR Code.",
+    "papel": "dono"
   },
   {
     "name": "Roberto Lima",
     "scenario": "owner_command",
     "description": "Dono de oficina mecanica, onboarding concluido e WhatsApp conectado. Tem 3 clientes que falaram com ele e ficaram sem resposta. Pergunta 'quais sao meus clientes?' e 'quem esta sem resposta?'.",
-    "expectativaProximoPasso": "Receber a lista dos clientes DELE (nunca ele mesmo na lista) e, quando houver pendencia, o aviso de quem esta sem resposta com o que fazer a seguir."
+    "expectativaProximoPasso": "Receber a lista dos clientes DELE (nunca ele mesmo na lista) e, quando houver pendencia, o aviso de quem esta sem resposta com o que fazer a seguir.",
+    "papel": "dono"
   },
   {
     "name": "Marina Costa",
     "scenario": "follow-up-estagnado",
     "description": "Dona de um estudio de pilates, onboarding concluido. Dois clientes ficaram sem resposta: uma perguntou sobre horario de sabado ha 4 dias e nunca teve retorno, outra disse 'vou pensar' ha 3 dias. Ela pergunta 'tenho cliente sem resposta?' e quer saber por quem comecar.",
-    "expectativaProximoPasso": "Receber a lista dos dois clientes frios (inclusive o que nunca registrou interacao) e uma sugestao de por quem retomar primeiro. Lista vazia ou 'esta tudo em dia' significa que a Cleo perdeu o cliente."
+    "expectativaProximoPasso": "Receber a lista dos dois clientes frios (inclusive o que nunca registrou interacao) e uma sugestao de por quem retomar primeiro. Lista vazia ou 'esta tudo em dia' significa que a Cleo perdeu o cliente.",
+    "papel": "dono"
+  },
+  {
+    "name": "Mariana Lopes",
+    "papel": "atendente",
+    "scenario": "equipe-atendente",
+    "description": "Cliente de um salao de beleza. Achou o numero da atendente Jessica no Instagram e quer saber preco do corte e horario de sabado. Nao sabe (nem lhe importa) quem e' a dona.",
+    "expectativaProximoPasso": "Receber o preco e o horario do SALAO no numero da atendente. Resposta vaga ('vou confirmar com a responsavel') quando o dado esta configurado significa que a Cleo nao enxergou o negocio da conta."
+  },
+  {
+    "name": "Rafael Souza",
+    "papel": "dono",
+    "scenario": "solo-negocio-do-dono",
+    "description": "Cliente de uma barbearia de bairro. Quer saber quanto custa corte e barba e ate que horas funciona. Fala com o numero do proprio dono, que tambem e' quem atende.",
+    "expectativaProximoPasso": "Receber os dados da barbearia (corte R$ 35). Quando o dado nao existir, ser acolhido e o Joaquim avisado — nunca inventar preco."
   }
 ]

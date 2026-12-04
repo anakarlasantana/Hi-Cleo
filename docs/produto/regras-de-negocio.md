@@ -50,7 +50,7 @@ Landing Page → Checkout → Ativação → Onboarding (WhatsApp) → Conexão 
 - Cleo verifica slots disponíveis e gera invite token (72h validade)
 - Cleo envia link pro colaborador via WhatsApp: `/conectar/convite?token=XXXX`
 - Colaborador clica → aceita termos LGPD → onboarding leve (nome + horário)
-- Escaneia QR Code → conectado com business profile independente
+- Escaneia QR Code → conectado como **sessão da conta**: o negócio é um só (serviços, preços, horário e tom vêm do dono); as conversas é que são desse número
 
 ### 2.7 Desconexão e Substituição
 - Owner diz pra Cleo: "desconecta 11999887766"
@@ -237,7 +237,7 @@ mais mensagens, a Cleo precisa registrar e parar.
 - Ao exceder limite: rejeita conexão e informa necessidade de upgrade
 - Ao fazer downgrade: desconecta sessões excedentes ao final do período de cobrança
 - Ao expirar assinatura: desconecta TODAS as sessões (owner + colaboradores)
-- Colaboradores: convidados via Cleo (intent "convida 11999..."), cada um com business profile independente
+- Colaboradores: convidados via Cleo (intent "convida 11999..."); cada um é uma **sessão** da mesma conta — o negócio é compartilhado, as conversas são individuais por número
 - Substituição: owner pode desconectar colaborador (intent "desconecta 11999...") e convidar outro
 
 ---

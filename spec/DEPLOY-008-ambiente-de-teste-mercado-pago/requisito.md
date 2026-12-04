@@ -5,6 +5,7 @@ persona: operadora
 prioridade: ALTA
 origem: "02/12/2026 teste do checkout com cartao devolveu 422 'unprocessable_content'. O cartao foi tokenizado com sucesso (token 1527f585b1c3f4bf660df74482e81eef) — a Public Key esta certa. A causa e o cartao de teste rodando contra credencial de PRODUCAO (APP_USR- da conta real, user_id 3464172051): BIN de teste nao existe em producao. PIX funciona com a mesma credencial porque PIX de producao e valido. Ver docs/tecnico/bugs-producao.md BUG-001."
 estado: em-revisao
+legacy: true
 ---
 
 ## História

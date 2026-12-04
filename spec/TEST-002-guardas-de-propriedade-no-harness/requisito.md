@@ -6,7 +6,7 @@ prioridade: ALTA
 entidade_principal: conta
 fonte_de_verdade: "users.owner_user_id ?? users.id"
 prova_negativa: "criar o colaborador com business proprio via createTestUser faz o teste passar mesmo com o FIX-019 ausente -- o teste precisa falhar nesse setup"
-estado: aberto
+estado: em-revisao
 origem: "05/12/2026. Ao modelar o cenario de Equipe, a leitura errada da doc ('business profile independente') levaria a criar o colaborador com createTestUser(..., servicesInfo) -- e esse helper SEMPRE cria business proprio. Resultado: o colaborador teria o negocio certo e o teste passaria verde com o FIX-019 nao corrigido. O harness tambem nao permite criar colaborador real (createTestUser nao aceita owner_user_id), entao o cenario criaria um dono orfao e mediria a entidade errada. Faltava no harness: vocabulario de conta x sessao, gate na spec, e teste que proibe resolver ativo do negocio por sessao."
 ---
 
@@ -39,3 +39,31 @@ Como operadora, quero que **o harness me impeca de testar a entidade errada**, p
 - **Preencher o frontmatter nas 30 specs antigas agora.** Elas ficam com `legacy: true`; preenche conforme cada uma for tocada. Sem isso o gate nasce vermelho e vira ruido.
 - **Corrigir o bug.** E o `FIX-019`; esta spec entrega as guardas e os cenarios que provam a correcao.
 - **Cobrir Empresa/Empresa (8 slots) em cenario.** O limite e provado por teste unitario no FIX-019; no harness basta o caso de 3.
+
+## Validacao (05/12/2026)
+
+| Camada | Estado |
+| :-- | :--- |
+| L1 vocabulario | `.harness/context/modelo-de-conta.md` criado |
+| L2 regra injetada | entrada em `architectureRules` |
+| L3 gate da spec | `quality/spec-estrutura.test.ts` — 7 testes; 28 specs antigas com `legacy: true` |
+| L4 teste de propriedade | `shared/propriedade.test.ts` — 10 testes |
+
+Harness: 22 personas (todas com `papel`), `createTestUser({ ownerUserId })` sem
+business, `validarPapelDaPersona`, `getBusiness()`, `seedClienteDoDono()`.
+
+### Provado no banco (setup do cenario `equipe-atendente`)
+
+```
+Carla Mendes (conta)   | plan equipe | colaborador: f | business: 1
+Jessica Alves (sessao)| plan solo   | colaborador: t | business: 0
+```
+
+E a notificacao ao dono saiu com o nome do cliente correto ("Rafael"), provando
+que a persona e' quem manda a mensagem — nao o dono.
+
+### Pendente
+
+- **CA-8 / CA-9 (rodada verde dos cenarios)** — bloqueado por cota de IA: a Cleo
+  respondeu pelo fallback (`Gemini 429`) e o gerador de persona local
+  (`qwen3:1.7b`) entrou em repeticao. Rodar quando houver provider com cota.

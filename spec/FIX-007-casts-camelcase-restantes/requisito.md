@@ -5,6 +5,7 @@ persona: operadora
 prioridade: MEDIA
 origem: "05/12/2026, na revisao do FIX-001: grep 'as unknown as' em backend/src (sem testes) ainda encontra 12 ocorrencias -- cancellation (5: Cancellation, UserSubscription), invites (3: Invite, Invite[]) e follow-up (1: Lead[]) -- alem do que originou os FIX-001 e o Business. O .harness/instructions.md proibe o cast: Drizzle devolve camelCase e os ports usam snake_case, entao cada ocorrencia pode entregar campos undefined sem o TypeScript reclamar."
 estado: corrigido
+legacy: true
 ---
 
 ## História

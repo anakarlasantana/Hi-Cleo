@@ -5,6 +5,7 @@ persona: operadora
 prioridade: CRITICA
 origem: "02/12/2026 o .env tem MERCADO_PAGO_ACCESS_TOKEN=APP_USR-... (producao) mas NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY esta VAZIO — sem ela createCardToken() do @mercadopago/sdk-react nao inicializa e o cartao nao funciona (so PIX). O webhook do MP e configurado no painel, nao no codigo: sem ele o cliente paga e nunca recebe activation_code. O chip da Cleo ja existe; a instancia 'secretary' e criada sozinha por ensureEvolutionInstance() no boot."
 estado: corrigido
+legacy: true
 ---
 
 ## História

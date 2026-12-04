@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: CRITICA
 origem: "05/12/2026, monitorando a conta santanaanakala@gmail.com. A Evolution respondia `open` para a instancia user-6c882991..., mas o banco tinha status=disconnected (connected_at 13:09:24, disconnected_at 13:10:00 -- 36 segundos depois) e last_check 13:09:24. Como whatsapp_sessions.findByInstance filtra status='active' e message.processor faz `if (!session) return`, TODA mensagem de cliente era descartada. O connection-monitor so sabia marcar queda (markDisconnected) e nunca reativava: a sessao ficou orfa. Causa do disparo: os ~10 reinicios de backend da sessao de correcoes -- um close transitorio foi capturado e o open seguinte se perdeu. Qualquer deploy ou restart da VPS derrubava o atendimento de todos os clientes daquele dono, sem nenhum sinal."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

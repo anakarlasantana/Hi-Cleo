@@ -5,6 +5,7 @@ persona: cliente (dono do negocio)
 prioridade: CRITICA
 origem: "05/12/2026, imediatamente apos o FIX-014 entrar em producao. O cliente real foi silenciado (Jessica Albuquerque, motivo=auto-resposta), mas a conversa dono <-> Cleo continuou em loop: 02:12 e 02:17 com a mesma saudacao e 'Nao entendi bem' repetido. Causa: o FIX-014 colocou a guarda em handleUserWhatsAppMessage (linha 621), mas a conversa do dono acontece em handleSecretaryMessage (linha 183) -- funcoes separadas no mesmo arquivo. Corrigir um caminho nao corrigiu o outro."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia

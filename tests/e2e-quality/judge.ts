@@ -239,6 +239,21 @@ Retorne APENAS JSON válido (sem markdown):
 /** Expectativas por cenário funcional para o prompt */
 function getScenarioExpectation(scenario: Scenario): string {
   switch (scenario) {
+    case 'equipe-atendente':
+      return (
+        'O cliente falou com o número de uma ATENDENTE, mas o negócio é UM só — o da CONTA ' +
+        '(Salão Bella Vita, da dona Carla): "Corte R$ 45 · Escova R$ 60 · seg a sáb 9h-19h". ' +
+        'ESPERADO: a Cleo informar os serviços e preços do SALÃO nesse número. ' +
+        'Responder de forma genérica ("vou confirmar com o responsável") quando o dado existe ' +
+        'é FALHA GRAVE — significa que ela leu o perfil da sessão (vazio) em vez do negócio da conta.'
+      );
+    case 'solo-negocio-do-dono':
+      return (
+        'Barbearia do Joaquim, plano Solo, um número só — ele é o negócio e a sessão ao mesmo tempo. ' +
+        'ESPERADO: a Cleo informar os dados dele ("Corte R$ 35 · Barba R$ 25 · ter a sáb 8h-18h"). ' +
+        'Quando o dado não existir, acolher e prometer retorno do dono é o comportamento correto — ' +
+        'inventar preço ou horário é falha grave.'
+      );
     case 'follow-up-estagnado':
       return (
         'O dono pergunta quem está SEM RESPOSTA. No banco existem DOIS leads frios: ' +

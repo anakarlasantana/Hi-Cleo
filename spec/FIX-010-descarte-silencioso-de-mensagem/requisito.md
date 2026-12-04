@@ -5,6 +5,7 @@ persona: operador/desenvolvedor
 prioridade: ALTA
 origem: "05/12/2026, durante o FIX-009. `handleUserWhatsAppMessage` fazia `if (!session) return` -- sem log, sem metrica, sem alerta. Com a sessao dessincronizada (FIX-009), a Cleo ficou muda por ~2h e o unico sintoma foi o usuario dizer 'a Cleo nao responde'. Nao havia como saber, olhando o log, que mensagens estavam sendo descartadas nem de qual instancia vinham."
 estado: corrigido
+legacy: true
 ---
 
 ## Historia
