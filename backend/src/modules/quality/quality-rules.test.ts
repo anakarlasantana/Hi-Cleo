@@ -86,14 +86,50 @@ describe('personas.json — toda persona declara a expectativa de próximo passo
     expect(invalidas).toEqual([]);
   });
 
-  it('existe persona do caminho do DONO (o trecho que nenhum cenário cobria)', () => {
-    const donos = personas.filter((p) => (p.scenario || '').startsWith('dono_'));
-    expect(donos.length).toBeGreaterThanOrEqual(2);
+  /**
+   * Os cenários que exercitam o caminho do DONO (quem fala com a Cleo para
+   * configurar/consultar) — não o cliente final.
+   *
+   * NOTA: até 05/12/2026 havia personas com `dono_onboarding` e
+   * `dono_consulta_clientes`, cenários que **não existiam** no harness. O teste
+   * antigo checava `scenario.startsWith('dono_')` e passava justamente por isso:
+   * validava uma convenção inventada, não a cobertura real. Os dois foram
+   * renomeados para cenários que existem (`onboarding` e `owner_command`).
+   */
+  const CENARIOS_DO_DONO = ['onboarding', 'owner_command', 'follow-up-estagnado'];
+
+  it('existe persona para cada cenário do caminho do DONO', () => {
+    const semCobertura = CENARIOS_DO_DONO.filter(
+      (cenario) => !personas.some((p) => p.scenario === cenario),
+    );
+    expect(semCobertura).toEqual([]);
   });
 
-  it('a persona do dono espera ser chamada pelo nome do WhatsApp', () => {
-    const ana = personas.find((p) => p.scenario === 'dono_onboarding');
+  it('a persona de onboarding espera ser chamada pelo nome do WhatsApp', () => {
+    const ana = personas.find(
+      (p) => p.scenario === 'onboarding' && /nome do WhatsApp|Seu Nome/i.test(p.expectativaProximoPasso || ''),
+    );
     expect(ana).toBeDefined();
-    expect(ana!.expectativaProximoPasso).toMatch(/nome do WhatsApp|Seu Nome/i);
+  });
+
+  it('nenhuma persona usa cenário que não existe no harness', () => {
+    // Espelho do union `Scenario` de tests/e2e-quality/config.ts. Se um cenário
+    // novo nascer lá e não aqui, este teste pede a atualização — de propósito:
+    // foi a ausência dessa checagem que deixou duas personas quebradas passarem.
+    const CENARIOS_REAIS = new Set([
+      'onboarding', 'client_message', 'owner_command', 'edge_case',
+      'trial_flow', 'payment_webhook', 'invite_flow', 'prospection_response',
+      'material_flow', 'local_classifier', 'configure_rules', 'degraded_fallback',
+      'subscription_expired', 'subscription_renewal', 'cancellation_flow',
+      'disconnect_collaborator', 'client_outside_hours', 'trial_limit_reached',
+      'client_unknown_question', 'client_multi_request', 'client_sticker',
+      'client_opt_out', 'follow-up-estagnado',
+    ]);
+
+    const invalidos = personas
+      .filter((p) => !CENARIOS_REAIS.has(p.scenario || ''))
+      .map((p) => `${p.name} → ${p.scenario}`);
+
+    expect(invalidos).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@
   (18 testes, incluindo leitura real de `personas.json`)
 - **T-4** ✅ — escopo: `tests/e2e-quality/judge.ts` — fronteira: test-ai — cobre: CA-2, CA-7 — wave: 2 ⏳
   (4 dimensões: clareza, proximoPasso, tom, naoInvencao; usar quality-rules como pré-filtro; relatório por persona)
-- **T-5** ⏳ — escopo: `tests/e2e-quality/cenarios/` — fronteira: teste — cobre: CA-4, CA-5, CA-6 — wave: 2 ⏳
+- **T-5** ◑ — escopo: `tests/e2e-quality/cenarios/` — fronteira: teste — cobre: CA-4, CA-5, CA-6 — wave: 2 ⏳
   (`dono-onboarding`, `follow-up-estagnado`, `dono-consulta-clientes`)
 - **T-6** ⏳ — escopo: execução do harness — fronteira: teste — cobre: CA-8 — wave: 3 ⏳
   (rodar sem WhatsApp conectado; registrar as 4 notas por persona)

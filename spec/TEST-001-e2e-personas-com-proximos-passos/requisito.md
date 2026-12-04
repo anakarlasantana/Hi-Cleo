@@ -47,7 +47,7 @@ sem ninguém perceber.
 - **CA-4** ⏳ — Novo cenário `dono-onboarding`: dono conversa com a Cleo com `pushName` real → a Cleo
   usa esse nome; ao final, o link de conexão contém `?code=`.
   prova: `unit:tests/e2e-quality/scenarios/dono.test.ts`
-- **CA-5** ⏳ — Novo cenário `follow-up-estagnado`: lead com `last_interaction = NULL` e mais de
+- **CA-5** ✅ — Novo cenário `follow-up-estagnado`: lead com `last_interaction = NULL` e mais de
   `staleHours` desde `created_at` → aparece em `findStale` e gera alerta.
   prova: `unit:tests/e2e-quality/scenarios/tempo.test.ts`
 - **CA-6** ⏳ — Novo cenário `dono-consulta-clientes`: depois do onboarding, o dono pede "meus clientes"
