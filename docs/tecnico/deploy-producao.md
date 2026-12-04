@@ -10,6 +10,45 @@ Guia completo para colocar o Hi Cleo em produção numa VPS limpa com Docker.
 
 ---
 
+## Regra de ouro — LOCAL PRIMEIRO
+
+> **Nada vai para produção sem ter funcionado local.** A ordem é sempre
+> `local → validar → commit → deploy`. Este guia descreve o passo de deploy;
+> **ele não autoriza pular a validação local**.
+
+| Etapa | Onde | Como saber que passou |
+| :--- | :--- | :--- |
+| 1. Rodar | **local** | `docker compose up -d` + o fluxo real executado de ponta a ponta |
+| 2. Testar | **local** | `backend`: `npx vitest run` + `npx tsc --noEmit` · `frontend`: idem · `bash test/scripts/*.test.sh` |
+| 3. Commitar | git | árvore limpa, commit com mensagem no padrão |
+| 4. Deployar | VPS | `scripts/deploy.sh` |
+| 5. Verificar | VPS | `/health` + o fluxo específico que foi tocado |
+
+### Local × Produção — o que muda
+
+Foi a confusão entre estes dois que gerou os erros registrados em `.harness/instructions.md`.
+
+| | Local (`docker-compose.yml`) | Produção (`docker-compose.prod.yml`) |
+| :--- | :--- | :--- |
+| `.env` | `.env` de dev | `.env` **do servidor** (nunca o mesmo arquivo) |
+| Credenciais MP | conta de produção (⚠️ não serve para cartão de teste) | conta de produção |
+| Portas | expostas (`3000`, `3001`, `5434`) | internas; só o Caddy fala com o mundo |
+| `NODE_ENV` | `development` | `production` |
+| URLs internas | `localhost` / `host.docker.internal` | `http://backend:3001`, `http://evolution-api:8080` |
+
+### Regras que não se negociam
+
+- **Não deployar para testar.** Se falta condição para validar local (ex.:
+  credencial de sandbox), cria-se a condição — não se improvisa no servidor.
+- **Nada de efeito externo real em produção para validar:** criar pagamento,
+  enviar WhatsApp, apagar/alterar dado de cliente.
+- **Ao afirmar algo sobre produção, medir produção** (`/health`, `curl`, log do
+  container). Nunca inferir do `.env` da máquina local.
+- **Nunca `docker compose down -v`** em produção: apaga banco, leads e o
+  pareamento do WhatsApp.
+
+---
+
 ## Índice
 
 1. [Visão geral da infraestrutura](#1-visão-geral-da-infraestrutura)

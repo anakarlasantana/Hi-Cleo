@@ -63,6 +63,22 @@ Acesse:
 
 ## Ambientes
 
+> ### ⚠️ Regra de ouro: LOCAL PRIMEIRO
+>
+> **Nada vai para produção sem ter funcionado local.** A ordem é sempre
+> `local → validar → commit → deploy`.
+>
+> - `tsc` e teste unitário **não** substituem executar o fluxo de verdade local.
+> - Produção **não** é ambiente de validação — não deploye para "ver se funciona".
+> - O `.env` local e o `.env` do servidor são **arquivos distintos, com
+>   credenciais distintas**. Nunca inferir o estado de produção a partir do local.
+> - Nada de efeito externo real em produção para validar (pagamento, WhatsApp,
+>   dado de cliente).
+>
+> Detalhes e a lista de erros que originaram a regra:
+> [`.harness/instructions.md`](.harness/instructions.md) e
+> [`docs/tecnico/deploy-producao.md`](docs/tecnico/deploy-producao.md).
+
 ### Desenvolvimento (local)
 
 ```bash
