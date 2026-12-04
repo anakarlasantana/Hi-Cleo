@@ -70,6 +70,7 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 | [FIX-016](FIX-016-saudacao-com-identidade-da-cleo/requisito.md) | A Cleo não se apresentava — só "sou a assistente" | **corrigido** · "Sou a Cleo, a assistente de X" |
 | [FIX-017](FIX-017-guarda-de-loop-no-caminho-do-dono/requisito.md) | Guarda de loop faltava no caminho do dono — loop continuava | **corrigido** · 3 testes |
 | [FIX-018](FIX-018-inbound-do-dono-no-onboarding/requisito.md) | Inbound do dono não era persistido durante o onboarding (3 `return` antes da gravação) | **corrigido** · 2 testes |
+| [FIX-019](FIX-019-ativos-da-conta-e-conversas-da-sessao/requisito.md) | Ativos do **negócio** (perfil, catálogo, slots) resolvidos por **sessão** em vez da conta — colaborador responde genérico e limite de plano nunca aplica | **aberto** — CRITICA (receita) |
 
 ### Capacidades operacionais
 
@@ -82,6 +83,7 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 | Spec | O que resolve | Estado |
 | :--- | :--- | :--- |
 | [TEST-001](TEST-001-e2e-personas-com-proximos-passos/requisito.md) | 4 bugs passaram pelos 17 E2E: `expectativaProximoPasso` chegando ao judge, pré-filtro determinístico e cenários do dono | **parcial** — premissa corrigida (o judge já tinha 5 dimensões); persona→prompt e pré-filtro feitos; 3 cenários pendentes |
+| [TEST-002](TEST-002-guardas-de-propriedade-no-harness/requisito.md) | Guardas para não testar a entidade errada: vocabulário conta × sessão, gate de frontmatter na spec, `propriedade.test.ts` e `validarPapelDaPersona` | **aberto** — depende do FIX-019 |
 
 > **Regra adotada:** bug encontrado em teste entra em `docs/tecnico/bugs-producao.md` no mesmo momento,
 > e a correção gera uma spec `FIX-NNN` + teste. Ver `bugs-producao.md`.

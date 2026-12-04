@@ -1,0 +1,42 @@
+---
+id: FIX-019
+titulo: Ativos do negocio resolvidos por sessao em vez da conta
+persona: cliente (dono do negocio) e cliente final
+prioridade: CRITICA
+entidade_principal: conta
+fonte_de_verdade: "users.owner_user_id ?? users.id"
+prova_negativa: "colaborador sem business proprio responde com os dados da CONTA; se a resolucao usar users.id da sessao, a resposta sai generica e o teste falha"
+estado: aberto
+origem: "05/12/2026, ao modelar as personas de Equipe/Solo. O produto vende plano por NUMERO (Solo 1, Equipe 3, Empresa 8) e o dono e a ENTIDADE do negocio, nao uma sessao: os numeros sao dos atendentes e todos respondem com as mesmas regras. A doc se contradiz -- visao-geral.md:47 diz 'dono convida colaboradores para conectar mais WhatsApps' (negocio unico), enquanto regras-de-negocio.md:53 e :240 dizem 'business profile independente'. O codigo seguiu a segunda: message.processor.ts:850 faz getBusiness(user.id) do usuario DA SESSAO, e invites.service.ts:126 cria business proprio para o colaborador com name = businessType || NOME DA PESSOA e services undefined (o onboarding do colaborador tem 2 etapas: nome + horario). Mesma raiz em mais dois pontos: o catalogo de materiais vive no lead 'materials' do user.id (processor:394,1266) e slots/expiracao contam apenas sessoes do dono (plans.repository.countActiveUsers, cancellation.disconnectAllSessions). Como o dono nao e sessao em Equipe, a conta dele conta 0 e o limite de plano nunca e aplicado."
+---
+
+## Historia
+
+Como dona de um salao no plano Equipe, quero que **os numeros das minhas atendentes respondam com as informacoes do MEU negocio**, para que o cliente nao receba resposta generica quando o dado existe -- e para que o plano que eu paguei seja respeitado no numero de conexoes.
+
+## Regras de negocio
+
+- **Conta e sessao sao coisas diferentes.** Conta = o negocio (a entidade que paga). Sessao = um numero conectado que atende.
+- **Ativo do negocio existe uma vez por conta:** perfil (nome, servicos, precos, horario, tom), catalogo de materiais, regras, slots do plano.
+- **Conversa existe por sessao:** leads, mensagens, follow-ups, historico. Cada atendente ve apenas as conversas do seu numero.
+- **Pergunta de ouro:** *se o dono contratar mais um atendente, este dado deve ser o mesmo nos dois numeros?* Sim -> conta. Nao -> sessao.
+- **O dono nao ocupa slot.** Em Equipe/Empresa ele e a entidade; so os atendentes conectam. Em Solo ele e a entidade **e** a unica sessao.
+- **A doc e derivada do modelo, nao o contrario.** Onde ela disser o oposto, a doc esta errada.
+
+## Criterios de aceite
+
+- **CA-1** -- A Cleo shall responder usando o perfil de negocio da **conta** (`owner_user_id ?? id`). Prova: dono com servicos preenchidos + colaborador sem business; mensagem ao numero do colaborador devolve resposta citando os servicos da conta.
+- **CA-2** -- O colaborador shall enxergar o **catalogo de materiais da conta**. Prova: material cadastrado na conta e enviado por comando no numero do colaborador.
+- **CA-3** -- `acceptInvite` shall **nao** criar perfil de negocio para o colaborador. Prova: apos aceitar convite, `businesses` nao tem linha com o id do colaborador.
+- **CA-4** -- `canAddUser` shall contar as sessoes **da conta** (dono + colaboradores). Prova: Equipe com 3 sessoes ativas devolve `false`; com 2 devolve `true`.
+- **CA-5** -- A expiracao da assinatura shall desconectar **todas** as sessoes da conta. Prova: 1 dono + 2 colaboradores ativos -> 0 ativos apos a expiracao.
+- **CA-6** -- O downgrade shall desconectar as sessoes excedentes **da conta**, preservando as primeiras ate o novo limite. Prova: Empresa(8) -> Equipe(3) com 5 sessoes deixa 3 ativas.
+- **CA-7** -- Leads, mensagens e follow-ups shall continuar escopados pela **sessao**. Prova: lead do colaborador nao aparece no `listByStatus` do dono e vice-versa.
+- **CA-8** -- `docs/produto/regras-de-negocio.md` linhas 53 e 240 shall dizer negocio compartilhado da conta / conversas por sessao. Prova: `grep 'business profile independente'` devolve 0.
+- **CA-9** -- Cada CA acima shall ter teste automatizado, sem regressao nos 469 atuais. Prova: suite verde.
+
+## Nao-objetivo
+
+- **Agregar conversas da equipe para o dono** -- decisao explicita: cada sessao ve apenas as suas (leitura A). Agregacao por conta e feature futura, nao este fix.
+- **Redesenhar o onboarding do colaborador** -- o formulario de 2 etapas continua; os campos de horario deixam de alimentar a resposta (o horario vem do negocio). Simplificar o formulario fica como follow-up.
+- **Multiplos negocios por conta** -- o produto nao suporta e nao vai suportar nesta rodada.
