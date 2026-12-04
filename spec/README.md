@@ -56,6 +56,25 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 | [FIX-002](FIX-002-numero-e-link-de-conexao/requisito.md) | Número da Cleo hardcoded na tela e link `/conectar` sem `?code=` | **corrigido** · 13 testes |
 | [FIX-003](FIX-003-nome-do-dono-e-placeholders/requisito.md) | `"Seu Nome"` gravado como nome real; `pushName` do WhatsApp nunca chegava ao onboarding | **corrigido** · 27 testes |
 | [FIX-004](FIX-004-credencial-groq-invalida/requisito.md) | Fallback de IA com chave inválida e invisível até falhar | **corrigido** (health) · chave é ação do operador |
+| [FIX-005](FIX-005-follow-up-nao-acompanha-clientes/requisito.md) | Follow-up nunca acompanha clientes (`follow_ups = 0`) — `NULL < timestamp` e cast camelCase | **corrigido** · log `varri N, M qualificado(s)` |
+| [FIX-006](FIX-006-dono-nao-e-lead/requisito.md) | O dono virava lead dele mesmo e entrava em "sem resposta" | **corrigido** · 5 listagens filtradas |
+| [FIX-007](FIX-007-casts-camelcase-restantes/requisito.md) | 12 casts `as unknown as` restantes (cancellation, invites, rules, onboarding, webhooks) | **parcial** — `messages` corrigido (4 casts); 8 pendentes |
+| [FIX-008](FIX-008-negocio-gravado-errado/requisito.md) | Onboarding gravava `name`/`type`/`services` com o mesmo texto | **corrigido** |
+| [FIX-009](FIX-009-sessao-dessincronizada/requisito.md) | Sessão `disconnected` no banco x `open` na Evolution — atendimento cai em silêncio | **corrigido** · reconciliação bidirecional |
+| [FIX-010](FIX-010-descarte-silencioso-de-mensagem/requisito.md) | `if (!session) return` descartava sem nenhum rastro no log | **corrigido** |
+| [FIX-011](FIX-011-lead-sem-interacao-invisivel/requisito.md) | Lead com `last_interaction` NULL invisível em "sem resposta" | **corrigido** · 4 testes |
+| [FIX-012](FIX-012-numero-da-plataforma-nao-e-cliente/requisito.md) | A própria Cleo e o dono apareciam como clientes | **corrigido** · 3 testes |
+| [FIX-013](FIX-013-saneamento-de-dados-de-teste/requisito.md) | Dados de teste poluindo a leitura da produção | **script pronto** · dry-run feito, `--apply` pendente |
+| [FIX-014](FIX-014-loop-com-auto-resposta/requisito.md) | Cleo em loop com a saudação automática do WhatsApp | **corrigido** · silêncio em 48 ms |
+| [FIX-015](FIX-015-template-sem-placeholder/requisito.md) | Template de ativação fazia gravar rótulo como dado | **corrigido** · template com colchetes |
+| [FIX-016](FIX-016-saudacao-com-identidade-da-cleo/requisito.md) | A Cleo não se apresentava — só "sou a assistente" | **corrigido** · "Sou a Cleo, a assistente de X" |
+| [FIX-017](FIX-017-guarda-de-loop-no-caminho-do-dono/requisito.md) | Guarda de loop faltava no caminho do dono — loop continuava | **corrigido** · 3 testes |
+
+### Suíte de qualidade assistida por IA
+
+| Spec | O que resolve | Estado |
+| :--- | :--- | :--- |
+| [TEST-001](TEST-001-e2e-personas-com-proximos-passos/requisito.md) | 4 bugs passaram pelos 17 E2E: personas com `expectativaProximoPasso`, regras determinísticas e cenários do dono | **parcial** — regras + 19 personas validadas; `judge.ts` e cenários pendentes |
 
 > **Regra adotada:** bug encontrado em teste entra em `docs/tecnico/bugs-producao.md` no mesmo momento,
 > e a correção gera uma spec `FIX-NNN` + teste. Ver `bugs-producao.md`.

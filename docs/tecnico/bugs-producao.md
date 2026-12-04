@@ -306,3 +306,80 @@ select name, type, services from businesses;
 `name` recebeu a **profissão**, `services` duplicou o mesmo valor e `type` ficou vazio.
 O dono declarou "Engenheira de software" como negócio e o sistema não separou nome do negócio,
 tipo e serviços.
+
+---
+
+## BUG-016 · Sessão dessincronizada derruba o atendimento sem sinal
+
+**Detectado:** 05/12/2026, conta `santanaanakala@gmail.com`.
+
+```
+Evolution:  user-6c882991... | open
+Banco:      status = disconnected   (connected_at 13:09:24, disconnected_at 13:10:00)
+```
+
+`findByInstance` filtra `status='active'`; `if (!session) return` descartava **toda** mensagem de
+cliente. O `connection-monitor` só sabia marcar queda — nunca reativar. Um `connection.update:open`
+perdido num restart deixava a sessão órfã **para sempre**.
+
+**Status:** **CORRIGIDO** em 05/12/2026 — `decidirReconciliacao()` bidirecional + `listAllSessions()`.
+Ver `spec/FIX-009`.
+
+---
+
+## BUG-017 · `getStatus` devolvia `'close'` para instância aberta
+
+**Detectado:** 05/12/2026, ao investigar por que a sessão seguia caindo.
+
+```ts
+return response.data.state || 'close';   // a v2 responde { instance: { state } }
+```
+
+O estado está em `data.instance.state`. `data.state` era `undefined` → **`'close'` sempre**. O monitor
+marcava queda a cada ciclo, o FIX-009 não conseguia reativar (a fonte dizia que estava fechada) e o
+resultado era "a Cleo não responde" — a causa raiz de toda a cascata.
+
+**Status:** **CORRIGIDO** em 05/12/2026 — lê `data.instance?.state ?? data.state`.
+
+---
+
+## BUG-018 · Cleo entra em loop com a saudação automática do WhatsApp
+
+**Detectado:** 05/12/2026.
+
+```
+14:07:39 inbound  "Olá! 😊 Sou a assistente de Seu Nome..."
+14:07:40 outbound "Não entendi bem. Pode reformular?"
+14:07:43 inbound  (mesma saudação)
+```
+
+Dois robôs conversando. Cada volta custava uma chamada de IA (~8,7 s) e inundava o número. O FIX-014
+cobriu o caminho do cliente; o **FIX-017** cobriu o caminho do dono, onde o loop efetivamente ocorria.
+
+**Status:** **CORRIGIDO** em 05/12/2026 — `loop-guard.ts` + `avaliarGuardaDeLoop()` nos dois caminhos.
+Prova: mensagem silenciada em **48 ms** (antes 8.734 ms).
+
+---
+
+## BUG-019 · A própria Cleo era cadastrada como cliente
+
+**Detectado:** 05/12/2026 — lead `558597914065` "Cleo - Secretária virtual".
+
+Quando a Cleo avisa o dono, o WhatsApp entrega em todos os dispositivos e a instância conectada do
+dono enxerga o número da Cleo como remetente. Com o FIX-011 corrigido, ela apareceria em `no_reply`
+como cliente esperando retorno — e a Cleo responderia à própria notificação.
+
+**Status:** **CORRIGIDO** em 05/12/2026 — guard de remetente + `semContatosDaPlataforma()`.
+Ver `spec/FIX-012`.
+
+---
+
+## BUG-020 · Lead com `last_interaction` NULL invisível para "sem resposta"
+
+**Detectado:** 05/12/2026 — lead `558591870847` com `last_interaction = NULL` nunca aparecia, e a
+Cleo respondia "tudo em dia" com conversa pendente.
+
+`NULL < timestamp` avalia como NULL, não TRUE — o `WHERE` descarta a linha. Mesma classe do BUG-012,
+que corrigiu o follow-up e não esta query.
+
+**Status:** **CORRIGIDO** em 05/12/2026 — `or(isNull(...), lt(created_at))`. Ver `spec/FIX-011`.
