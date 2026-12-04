@@ -40,6 +40,7 @@ vi.mock('../../shared/config/env.js', () => ({
 }));
 
 import { webhookRouter } from './webhooks.controller.js';
+import { container } from '../../container.js';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
@@ -176,5 +177,80 @@ describe('Webhook Evolution — connection.update', () => {
 
     // MP/Evolution não pode receber erro — senão entra em retry infinito
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+});
+
+describe('Webhook Evolution — messages.upsert (formatos)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const msgBase = {
+    key: { remoteJid: '5511999998888@s.whatsapp.net', fromMe: false, id: 'MSG1' },
+    message: { conversation: 'oi cleo' },
+    pushName: 'Cliente',
+  };
+
+  it('processes the v2 format where messages arrive in data.messages[]', async () => {
+    // Regressão de 02/12: a Evolution v2 com byEvents:false manda array.
+    // Ler só data.key fazia todo messages.upsert estourar com
+    // "Cannot read properties of undefined (reading 'remoteJid')" e a Cleo
+    // ficava muda (a Evolution recebia 200 e nem retentava).
+    await handler(createWebhookReq({
+      event: 'messages.upsert',
+      instance: 'secretary',
+      data: { messages: [msgBase], messageType: 'conversation' },
+    }), createMockRes());
+
+    expect(container.queueService.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('processes every message when the array has more than one', async () => {
+    await handler(createWebhookReq({
+      event: 'messages.upsert',
+      instance: 'secretary',
+      data: {
+        messages: [
+          msgBase,
+          { ...msgBase, key: { ...msgBase.key, id: 'MSG2' }, message: { conversation: 'segunda' } },
+        ],
+      },
+    }), createMockRes());
+
+    expect(container.queueService.enqueue).toHaveBeenCalledTimes(2);
+  });
+
+  it('still processes the legacy format where data is the message itself', async () => {
+    await handler(createWebhookReq({
+      event: 'messages.upsert',
+      instance: 'secretary',
+      data: msgBase,
+    }), createMockRes());
+
+    expect(container.queueService.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores group messages (@g.us) in the array format', async () => {
+    await handler(createWebhookReq({
+      event: 'messages.upsert',
+      instance: 'secretary',
+      data: {
+        messages: [
+          { ...msgBase, key: { ...msgBase.key, remoteJid: '120363000000000000@g.us' } },
+        ],
+      },
+    }), createMockRes());
+
+    expect(container.queueService.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('does not enqueue when payload has no messages', async () => {
+    await handler(createWebhookReq({
+      event: 'messages.upsert',
+      instance: 'secretary',
+      data: {},
+    }), createMockRes());
+
+    expect(container.queueService.enqueue).not.toHaveBeenCalled();
   });
 });

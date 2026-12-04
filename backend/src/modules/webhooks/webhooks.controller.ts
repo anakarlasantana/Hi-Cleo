@@ -3,7 +3,7 @@ import { container } from '../../container.js';
 import { env } from '../../shared/config/env.js';
 import { sanitizeMessageText, validatePhoneNumber, maskPhone } from '../../shared/middleware/sanitize.js';
 import { STICKER_MARKER } from '../../shared/utils/client-signals.js';
-import type { WebhookPayload, MediaType } from '../../shared/types/index.js';
+import type { WebhookPayload, WebhookMessageContent, MensagemEvolution, MediaType } from '../../shared/types/index.js';
 import type { MessageJobData } from '../queue/queue.types.js';
 
 export const webhookRouter = Router();
@@ -13,7 +13,10 @@ const log = container.logger.child({ module: 'webhook' });
 /**
  * Extrai texto e metadados de mídia de uma mensagem do WhatsApp.
  */
-function extractMessageContent(message: WebhookPayload['data']['message']) {
+function extractMessageContent(message: WebhookMessageContent | undefined) {
+  // Mensagem sem conteúdo (ex.: protocolMessage) — não há o que processar.
+  if (!message) return { text: '', media: null };
+
   // Texto puro
   if (message.conversation) {
     return { text: message.conversation, media: null };
@@ -118,70 +121,110 @@ webhookRouter.post('/', async (req: Request, res: Response) => {
 
     if (payload.event !== 'messages.upsert') return;
 
-    const { data } = payload;
-
-    // Ignorar mensagens de grupo (@g.us)
-    if (data.key.remoteJid.endsWith('@g.us')) return;
-
-    // Extrair telefone e destinatário para resposta
-    const remoteJid = data.key.remoteJid;
-    const phone = remoteJid.replace('@s.whatsapp.net', '');
-
-    if (!validatePhoneNumber(phone)) {
-      log.warn({ jid: remoteJid }, 'telefone inválido recebido no webhook');
+    // A Evolution v2 com `byEvents: false` envia as mensagens em `data.messages[]`
+    // (array), enquanto versões/payloads antigos mandam `data` como a própria
+    // mensagem (objeto único, com `data.key`). Ler só `data.key` fazia TODO
+    // messages.upsert cair em "Cannot read properties of undefined (reading
+    // 'remoteJid')" — a Cleo ficava muda e a Evolution recebia 200, então nem
+    // retentava. Normalizar aqui cobre os dois formatos.
+    const mensagens = normalizarMensagens(payload.data);
+    if (mensagens.length === 0) {
+      log.warn({ instance: payload.instance }, 'messages.upsert sem mensagens no payload');
       return;
     }
 
-    // Extrair conteúdo (texto + mídia)
-    const { text: rawText, media } = extractMessageContent(data.message);
-    const text = sanitizeMessageText(rawText);
-    const isFromMe = data.key.fromMe;
-    const isSecretaryInstance = payload.instance === env.MONITOR_INSTANCE;
-
-    if (isFromMe) return;
-    if (!text && !media) {
-      // Log de tipo não suportado: sem isso o descarte era invisível e não havia
-      // como descobrir em produção quais mensagens de cliente estavam sendo
-      // perdidas (figurinha era uma delas antes da correção).
-      log.warn(
-        { phone: maskPhone(phone), types: Object.keys(data.message || {}) },
-        'mensagem de tipo não suportado ignorada',
-      );
-      return;
-    }
-
-    log.info({
-      phone: maskPhone(phone),
-      instance: payload.instance,
-      textLength: text.length,
-      mediaType: media?.type || null,
-    }, 'mensagem recebida');
-
-    const jobData: MessageJobData = {
-      phone,
-      instance: payload.instance,
-      text,
-      pushName: data.pushName,
-      isSecretaryInstance,
-      timestamp: Date.now(),
-      remoteJid,
-      messageKey: data.key.id,
-      webhookKey: data.key,
-      media: media || undefined,
-    };
-
-    // Tentar enfileirar no BullMQ
-    const result = await container.queueService.enqueue(jobData);
-
-    if (!result.enqueued) {
-      // Fallback síncrono quando Redis indisponível
-      log.warn({ phone: maskPhone(phone), instance: payload.instance }, 'Redis indisponível, processando sincronamente');
-      await container.messageProcessor(jobData);
+    for (const msg of mensagens) {
+      await processarMensagemRecebida(payload, msg);
     }
   } catch (error) {
     log.error({ err: error }, 'erro ao processar webhook');
   }
 });
+
+/**
+ * Normaliza `payload.data` para uma lista de mensagens.
+ *
+ * Formatos aceitos:
+ * - v2 (`byEvents: false`): `{ messages: [ { key, message, pushName } ] }`
+ * - v1 / legado:            `{ key, message, pushName }`
+ */
+function normalizarMensagens(data: WebhookPayload['data']): MensagemEvolution[] {
+  if (!data) return [];
+  if (Array.isArray(data.messages)) return data.messages.filter(Boolean);
+  if (data.key) return [data as unknown as MensagemEvolution];
+  return [];
+}
+
+/**
+ * Processa UMA mensagem recebida: filtra grupo/fromMe/tipo, monta o job e enfileira.
+ *
+ * Extraído para que o loop de `messages[]` reuse exatamente a mesma regra — antes
+ * o corpo estava inline e só existia um caminho (objeto único).
+ */
+async function processarMensagemRecebida(
+  payload: WebhookPayload,
+  data: MensagemEvolution,
+): Promise<void> {
+  // Ignorar mensagens de grupo (@g.us)
+  if (!data.key?.remoteJid) return;
+  if (data.key.remoteJid.endsWith('@g.us')) return;
+
+  // Extrair telefone e destinatário para resposta
+  const remoteJid = data.key.remoteJid;
+  const phone = remoteJid.replace('@s.whatsapp.net', '');
+
+  if (!validatePhoneNumber(phone)) {
+    log.warn({ jid: remoteJid }, 'telefone inválido recebido no webhook');
+    return;
+  }
+
+  // Extrair conteúdo (texto + mídia)
+  const { text: rawText, media } = extractMessageContent(data.message);
+  const text = sanitizeMessageText(rawText);
+  const isFromMe = data.key.fromMe;
+  const isSecretaryInstance = payload.instance === env.MONITOR_INSTANCE;
+
+  if (isFromMe) return;
+  if (!text && !media) {
+    // Log de tipo não suportado: sem isso o descarte era invisível e não havia
+    // como descobrir em produção quais mensagens de cliente estavam sendo
+    // perdidas (figurinha era uma delas antes da correção).
+    log.warn(
+      { phone: maskPhone(phone), types: Object.keys(data.message || {}) },
+      'mensagem de tipo não suportado ignorada',
+    );
+    return;
+  }
+
+  log.info({
+    phone: maskPhone(phone),
+    instance: payload.instance,
+    textLength: text.length,
+    mediaType: media?.type || null,
+  }, 'mensagem recebida');
+
+  const jobData: MessageJobData = {
+    phone,
+    instance: payload.instance,
+    text,
+    pushName: data.pushName,
+    isSecretaryInstance,
+    timestamp: Date.now(),
+    remoteJid,
+    messageKey: data.key.id,
+    webhookKey: data.key,
+    media: media || undefined,
+  };
+
+  // Tentar enfileirar no BullMQ
+  const result = await container.queueService.enqueue(jobData);
+
+  if (!result.enqueued) {
+    // Fallback síncrono quando Redis indisponível
+    log.warn({ phone: maskPhone(phone), instance: payload.instance }, 'Redis indisponível, processando sincronamente');
+    await container.messageProcessor(jobData);
+  }
+}
 
 /**
  * Trata `connection.update` da Evolution API.

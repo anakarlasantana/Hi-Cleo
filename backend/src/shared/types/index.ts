@@ -147,6 +147,42 @@ export interface OnboardingState {
 }
 
 // === Webhook ===
+
+/**
+ * Uma mensagem dentro de `data.messages[]` (Evolution v2 com `byEvents: false`).
+ *
+ * É o MESMO shape do formato legado (onde `data` era a mensagem única), então
+ * `WebhookPayload['data']` aceita os dois e o controller normaliza em lista.
+ */
+export interface MensagemEvolution {
+  key: { remoteJid: string; fromMe: boolean; id: string; participant?: string; remoteJidAlt?: string; addressingMode?: string };
+  message?: WebhookMessageContent;
+  messageType?: string;
+  messageTimestamp?: number;
+  pushName?: string;
+  status?: string;
+}
+
+/**
+ * Algumas mensagens dentro de `message` (os campos de conteúdo).
+ * Extraído para `MensagemEvolution.message` e o legado compartilharem o mesmo tipo.
+ */
+export interface WebhookMessageContent {
+  conversation?: string;
+  extendedTextMessage?: { text: string };
+  imageMessage?: { url: string; mimetype: string; caption?: string; mediaKey?: string };
+  audioMessage?: { url: string; mimetype: string; seconds: number; ptt?: boolean; mediaKey?: string };
+  videoMessage?: { url: string; mimetype: string; caption?: string; seconds: number; mediaKey?: string };
+  documentMessage?: { url: string; mimetype: string; title?: string; fileName?: string; mediaKey?: string };
+  stickerMessage?: { url: string; mimetype: string; mediaKey?: string };
+  /** Reação a uma mensagem (👍). Não pede resposta — deve ser ignorada. */
+  reactionMessage?: { key: { id: string }; text: string };
+  contactMessage?: { displayName: string; vcard: string };
+  locationMessage?: { degreesLatitude: number; degreesLongitude: number };
+  /** Permite repassar a mensagem crua no job de mídia (MediaJobData.rawMessage). */
+  [key: string]: unknown;
+}
+
 export interface WebhookPayload {
   instance: string;
   event: string;
@@ -159,22 +195,16 @@ export interface WebhookPayload {
   /** Eventos que não são mensagem (ex: connection.update) carregam `state`. */
   state?: 'open' | 'close' | 'connecting';
   data: {
-    key: { remoteJid: string; fromMe: boolean; id: string; participant?: string; remoteJidAlt?: string; addressingMode?: string };
-    message: {
-      conversation?: string;
-      extendedTextMessage?: { text: string };
-      imageMessage?: { url: string; mimetype: string; caption?: string; mediaKey?: string };
-      audioMessage?: { url: string; mimetype: string; seconds: number; ptt?: boolean; mediaKey?: string };
-      videoMessage?: { url: string; mimetype: string; caption?: string; seconds: number; mediaKey?: string };
-      documentMessage?: { url: string; mimetype: string; title?: string; fileName?: string; mediaKey?: string };
-      stickerMessage?: { url: string; mimetype: string; mediaKey?: string };
-      /** Reação a uma mensagem (👍). Não pede resposta — deve ser ignorada. */
-      reactionMessage?: { key: { id: string }; text: string };
-      contactMessage?: { displayName: string; vcard: string };
-      locationMessage?: { degreesLatitude: number; degreesLongitude: number };
-    };
+    /**
+     * Formato da Evolution v2 com `byEvents: false` — as mensagens chegam em
+     * array. É o que o compose de produção usa, então este é o caminho normal.
+     */
+    messages?: MensagemEvolution[];
+    /** Formato legado: `data` é a própria mensagem (um único item). */
+    key?: MensagemEvolution['key'];
+    message?: WebhookMessageContent;
     messageType?: string;
-    messageTimestamp: number;
+    messageTimestamp?: number;
     pushName?: string;
     status?: string;
     instanceId?: string;
