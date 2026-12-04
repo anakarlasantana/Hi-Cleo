@@ -211,7 +211,7 @@ A Evolution v2 manda `data.messages[]`; o controller lia `data.key` e estourava
 
 ## BUG-012 · Follow-up nunca acompanha clientes (`follow_ups = 0`)
 
-**Status:** aberto — detectado em 05/12/2026 monitorando a conta `santanaanakala@gmail.com`.
+**Status:** **CORRIGIDO** em 05/12/2026 — `or(isNull(...), lt(...))` na varredura e mapper explícito no follow-up. Ver `spec/FIX-005`.
 
 **Prioridade:** CRÍTICA (é a proposta central do produto: "não perca cliente por esquecimento")
 
@@ -257,7 +257,7 @@ mesma classe do FIX-001.
 
 ## BUG-013 · O dono vira lead dele mesmo
 
-**Status:** aberto — observado na mesma conta.
+**Status:** **CORRIGIDO** em 05/12/2026 — `semContatosDaPlataforma()` nas 5 listagens. Ver `spec/FIX-006`.
 
 ```ts
 // message.processor.ts:266
@@ -296,7 +296,7 @@ comportamento, nunca no TypeScript.
 
 ## BUG-015 · Onboarding grava o negocio errado
 
-**Status:** aberto — dados de produção.
+**Status:** **CORRIGIDO** em 05/12/2026 — onboarding grava `name`/`type`/`services` separados. Ver `spec/FIX-008`.
 
 ```sql
 select name, type, services from businesses;

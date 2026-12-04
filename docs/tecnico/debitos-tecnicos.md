@@ -126,12 +126,41 @@ apos emoji solto         → "Não consegui entender 🤔 Me conta em texto como
 
 ---
 
-## 🔴 PENDENTE — BLOQUEANTE PARA PRODUÇÃO
+## 🔴 PENDENTES — BLOQUEIOS EXTERNOS (05/12/2026)
+
+Itens que **não dependem de código** — dependem de credencial, DNS ou cota. Cada
+um já tem spec e teste do lado do código; falta a condição externa.
+
+| # | Item | Bloqueia | Quem desbloqueia | Como fechar |
+|---|------|----------|------------------|-------------|
+| E1 | **Credenciais de SANDBOX do Mercado Pago** (app de teste `1525053487579971`) | `DEPLOY-008` CA-4/CA-5 e o `BUG-001` (cartão de teste dá `bin_not_found` contra conta real) | operador | criar `.env.mp.sandbox` com `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` e `NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY`; rodar `bash scripts/trocar-mp.sh sandbox` e testar **localmente** (`APRO` → aprovado, `OTHE` → recusado) |
+| E2 | **Chave válida da Groq** | `BUG-004`. A chave em produção responde **401** e a Groq é o **2º elo** da cadeia — toda mensagem tenta e falha antes do Gemini | operador | trocar `GROQ_API_KEY` no `.env` do servidor e recriar o backend; conferir em `/health` |
+| E3 | **DNS de `hicleo.com.br`** | `DEPLOY-003`. O serviço só responde em `hicleo.147-15-55-124.sslip.io`; não há como vender com a marca | operador (Registro.br) | registros `A @` e `A www` → `147.15.55.124`. O Caddy emite o certificado sozinho. Passo a passo em `deploy-producao.md` §9.7 |
+| E4 | **Rodada completa do harness de qualidade** | `TEST-001` CA-7/CA-8 (notas por persona). CA-5 **já está provado** numa conversa real | operador (provider com cota) | Gemini deu `429`, Groq `401`, DeepSeek `401`. Com uma chave válida: `E2E_PERSONA_PROVIDER=<x> E2E_JUDGE_PROVIDER=<x>` e rodar a suíte |
+| E5 | **Higiene do `.env.production.bak`** na máquina de dev | contém credencial de **produção** do Mercado Pago. Ficou como backup por decisão do operador ao migrar para `.env.local` | operador | depois de validar o `.env.local`, apagar o `.bak` (ou movê-lo para fora da máquina) |
+| E6 | **`HARNESS_*` aponta para a nuvem do DeepSeek** (`api.deepseek.com`) | ferramenta de desenvolvimento; a chave configurada responde `401` | operador | preencher com chave válida ou remover as variáveis (o harness usa `E2E_*`, não `HARNESS_*`) |
+
+### Decisão registrada — não fazer
+
+| Item | Decisão | Por quê |
+|------|---------|---------|
+| `FIX-013 --apply` (saneamento de dados de teste) | **não executar** | depois do `FIX-006` (dono fora das listas) e do `FIX-012` (Cleo fora das listas), o lead da dona e o da Cleo já são **filtrados em todas as listagens**; e o `users.name = "Seu Nome"` é omitido pela saudação do `FIX-016`. O dado antigo é inofensivo — não vale apagar 61 mensagens de histórico por cosmética |
+
+---
+
+## 🟢 CONCLUÍDO — DEPLOY EM PRODUÇÃO
 
 ### 22. Deploy no servidor (VPS limpa com Docker)
 
-**Status:** Código pronto. Nunca rodou em produção.
-**Prioridade:** Máxima (último bloqueante antes de ter clientes)
+**Status:** ✅ **Em produção desde 05/12/2026.** Oracle VM.Standard.A1.Flex
+(2 OCPU ARM / 12 GB / 48 GB), Caddy no host (:80/:443), containers com limites
+de memória. `/health` 200 com `database ok` e `redis ok`.
+
+**Pendência que sobrou deste item:** o DNS — o serviço responde em
+`hicleo.147-15-55-124.sslip.io` até `hicleo.com.br` apontar (ver **E3**).
+
+**Prioridade:** concluída (o passo a passo abaixo fica como referência de
+reinstalação / disaster recovery).
 **Documentação completa:** [docs/tecnico/deploy-producao.md](./deploy-producao.md) — guia passo a passo com opções de VPS, domínio, SSL, segurança, backup, monitoramento e checklist operacional.
 
 **Checklist de deploy:**
