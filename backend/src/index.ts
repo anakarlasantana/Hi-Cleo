@@ -68,6 +68,16 @@ app.get('/health', async (_req, res) => {
     checks.redis = 'error';
   }
 
+  // Status dos providers de IA por PRESENCA DE CHAVE (sem chamada de rede:
+  // nao adiciona latencia ao health nem custa token). Em 04/12/2026 o Groq
+  // estava com chave invalida e nada indicava -- o fallback so falhava quando
+  // alguem precisava dele. A chave nunca aparece aqui.
+  const ai = {
+    gemini: env.GEMINI_API_KEY ? 'configured' : 'absent',
+    groq: env.GROQ_API_KEY ? 'configured' : 'absent',
+    deepseek: env.DEEPSEEK_API_KEY ? 'configured' : 'absent',
+  };
+
   const allHealthy = Object.values(checks).every((v) => v === 'ok');
   const statusCode = allHealthy ? 200 : 503;
 
@@ -76,6 +86,7 @@ app.get('/health', async (_req, res) => {
     timestamp: new Date().toISOString(),
     env: env.NODE_ENV,
     checks,
+    ai,
   });
 });
 
