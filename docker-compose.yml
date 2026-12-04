@@ -17,7 +17,10 @@ services:
       dockerfile: Dockerfile
     container_name: hicleo-migrate
     env_file:
-      - .env
+      # LOCAL: .env.local (o .env e o do SERVIDOR/producao).
+      # Use `bash scripts/dev.sh ...` para que o compose tambem substitua
+      # ${VAR} a partir deste arquivo -- sem --env-file ele leria `.env`.
+      - .env.local
     environment:
       - NODE_ENV=development
       - DATABASE_URL=postgresql://hicleo:hicleo123@app-db:5432/hicleo
@@ -40,7 +43,10 @@ services:
     ports:
       - "3001:3001"
     env_file:
-      - .env
+      # LOCAL: .env.local (o .env e o do SERVIDOR/producao).
+      # Use `bash scripts/dev.sh ...` para que o compose tambem substitua
+      # ${VAR} a partir deste arquivo -- sem --env-file ele leria `.env`.
+      - .env.local
     environment:
       - NODE_ENV=development
       - REDIS_HOST=redis
@@ -215,7 +221,10 @@ services:
     # via localhost, como rodando direto na máquina host.
     network_mode: host
     env_file:
-      - .env
+      # LOCAL: .env.local (o .env e o do SERVIDOR/producao).
+      # Use `bash scripts/dev.sh ...` para que o compose tambem substitua
+      # ${VAR} a partir deste arquivo -- sem --env-file ele leria `.env`.
+      - .env.local
     environment:
       - DATABASE_URL=postgresql://hicleo:hicleo123@localhost:5434/hicleo
       - BASE_URL=http://localhost:3001

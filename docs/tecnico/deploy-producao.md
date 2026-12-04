@@ -30,11 +30,25 @@ Foi a confusão entre estes dois que gerou os erros registrados em `.harness/ins
 
 | | Local (`docker-compose.yml`) | Produção (`docker-compose.prod.yml`) |
 | :--- | :--- | :--- |
-| `.env` | `.env` de dev | `.env` **do servidor** (nunca o mesmo arquivo) |
+| Arquivo de ambiente | **`.env.local`** | **`.env`** (só no servidor) |
+| Como subir | `bash scripts/dev.sh up -d --build` | `scripts/deploy.sh` |
 | Credenciais MP | conta de produção (⚠️ não serve para cartão de teste) | conta de produção |
 | Portas | expostas (`3000`, `3001`, `5434`) | internas; só o Caddy fala com o mundo |
 | `NODE_ENV` | `development` | `production` |
 | URLs internas | `localhost` / `host.docker.internal` | `http://backend:3001`, `http://evolution-api:8080` |
+
+### Os dois arquivos de ambiente
+
+| Arquivo | Onde vive | Papel |
+| :--- | :--- | :--- |
+| `.env.local` | **só na máquina de dev** | desenvolvimento |
+| `.env` | **só no servidor** | produção |
+| `.env.example` | versionado | template dos dois |
+
+`docker compose` substitui `${VAR}` do compose a partir de um `.env` na raiz,
+**mesmo** quando o serviço declara `env_file:` de outro arquivo. Por isso o dev
+usa `scripts/dev.sh` (que passa `--env-file .env.local`): rodar `docker compose`
+na mão no notebook lê o `.env`, que é o de produção.
 
 ### Regras que não se negociam
 

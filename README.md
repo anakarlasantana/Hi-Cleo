@@ -7,15 +7,18 @@ CRM inteligente via WhatsApp com IA para pequenos empresários brasileiros. Resp
 ## Início Rápido (Docker)
 
 ```bash
-# 1. Copie e preencha as variáveis de ambiente
-cp .env.example .env
+# 1. Copie e preencha as variáveis de ambiente DO AMBIENTE LOCAL
+#    (o `.env` sem sufixo é o arquivo do SERVIDOR — não use aqui)
+cp .env.example .env.local && chmod 600 .env.local
 
 # 2. Suba tudo (backend, frontend, Redis, Evolution API, Postgres)
+#    Use o script: ele passa `--env-file .env.local`.
 #    O serviço `migrate` roda automático antes do backend (migrations + seeds).
-docker compose up -d
+bash scripts/dev.sh up -d --build
 
-# Acompanhar: docker compose logs -f backend
-# Migrations: docker compose logs migrate
+# Conferir qual arquivo está sendo usado:  bash scripts/dev.sh --check
+# Acompanhar: docker compose --env-file .env.local logs -f backend
+# Migrations: docker compose --env-file .env.local logs migrate
 ```
 
 > **Banco:** toda subida aplica as migrations pendentes (`schema_migrations`) e

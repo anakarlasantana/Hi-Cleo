@@ -175,8 +175,8 @@ WhatsApp → Evolution API → Webhook → Validação → Fila (BullMQ) → Wor
 ### Docker Compose (recomendado)
 
 ```bash
-cp .env.example .env  # na raiz
-docker compose up --build
+cp .env.example .env.local   # na raiz; `.env` é o arquivo do SERVIDOR
+bash scripts/dev.sh up --build
 ```
 
 Backend disponível em http://localhost:3001.
