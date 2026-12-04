@@ -10,6 +10,10 @@ import type { AiClient } from './ai-client.js';
 import type { Turn } from './simulator.js';
 import type { Persona } from './autonomous-user.js';
 import type { Scenario } from './config.js';
+// Fonte única das regras determinísticas: as mesmas usadas no produto
+// (backend/src/modules/quality). Import direto do arquivo — o módulo é puro,
+// sem dependências, e já tem 18 testes próprios no backend.
+import { encontrarPlaceholders, temProximoPasso } from '../../backend/src/modules/quality/quality-rules.js';
 
 /** Scores base (5 dimensões conversacionais) */
 export interface BaseScores {
@@ -31,6 +35,18 @@ export interface Verdict {
   pass: boolean;
   razao: string;
   problemas: string[];
+}
+
+/** Veredito de score zero — usado na reprovação determinística (sem IA). */
+function zerarScores(funcional: boolean): BaseScores | FunctionalScores {
+  const base: BaseScores = {
+    relevancia: 0,
+    tom_de_voz: 0,
+    factualidade: 0,
+    completude: 0,
+    naturalidade: 0,
+  };
+  return funcional ? { ...base, corretude_funcional: 0 } : base;
 }
 
 /** Cenários que usam avaliação funcional (5 dims + corretude_funcional) */
@@ -77,6 +93,8 @@ CONTEXTO DA CONVERSA:
 - Persona: {persona_name}
 - Cenário: {scenario}
 - Descrição: {persona_description}
+- O que a persona precisa ENTENDER como próximo passo: {expectativa_proximo_passo}
+{observacao_deterministica}
 
 TRANSCRIÇÃO:
 {transcript}
@@ -156,6 +174,8 @@ CONTEXTO DA CONVERSA:
 - Persona: {persona_name}
 - Cenário: {scenario}
 - Descrição: {persona_description}
+- O que a persona precisa ENTENDER como próximo passo: {expectativa_proximo_passo}
+{observacao_deterministica}
 
 CENÁRIO ESPECÍFICO E O QUE DEVE ACONTECER:
 {scenario_expectation}
@@ -258,6 +278,42 @@ export async function evaluateConversation(
     .map((t, index) => `[${index + 1}] ${t.role === 'user' ? 'Usuário' : 'Cleo'}: ${t.content}`)
     .join('\n');
 
+  // ── Pré-filtro determinístico (TEST-001 CA-3) ─────────────────────────────
+  //
+  // Placeholder do template na resposta ("Seu Nome") é erro que NÃO precisa de
+  // IA para decidir — e foi exatamente o BUG-011 que passou pelos E2E. Reprovar
+  // aqui também economiza a chamada de IA, que é o custo real do harness.
+  //
+  // Só o placeholder reprova automaticamente. "Sem próximo passo" NÃO reprova
+  // sozinho: numa resposta correta como "acolho e o responsável te retorna" não
+  // há marcador de próximo passo, e isso é o comportamento certo em vários
+  // cenários. Nesse caso vai como OBSERVAÇÃO para o judge julgar com contexto.
+  const respostasCleo = turns.filter((t) => t.role !== 'user').map((t) => t.content);
+  const placeholders = respostasCleo.flatMap((r) => encontrarPlaceholders(r));
+
+  if (placeholders.length > 0) {
+    const detalhe = placeholders.map((p) => `${p.regra}: "${p.trecho}"`).join('; ');
+    return {
+      scores: zerarScores(isFunctionalScenario(persona.scenario)),
+      media: 0,
+      pass: false,
+      razao: `Reprovado sem IA: a Cleo expôs rótulo do template ao usuário (${detalhe}).`,
+      problemas: placeholders.map((p) => `${p.regra} — "${p.trecho}"`),
+    };
+  }
+
+  const comProximoPasso = respostasCleo.filter((r) => temProximoPasso(r)).length;
+  const observacaoDeterministica =
+    respostasCleo.length === 0
+      ? '\nOBSERVAÇÃO (pré-filtro): a Cleo não respondeu nada — considere o silêncio ao pontuar.'
+      : `\nOBSERVAÇÃO (pré-filtro determinístico): ${comProximoPasso} de ${respostasCleo.length} ` +
+        `resposta(s) da Cleo contêm marcador explícito de próximo passo. Ausência de marcador NÃO é ` +
+        `falha por si só — julgue pelo contexto do cenário.`;
+
+  const expectativa =
+    persona.expectativaProximoPasso?.trim() ||
+    '(a persona não declarou expectativa de próximo passo — avalie pelo cenário)';
+
   const useFunctional = isFunctionalScenario(persona.scenario);
 
   let prompt: string;
@@ -266,6 +322,8 @@ export async function evaluateConversation(
       .replace('{persona_name}', persona.name)
       .replace('{scenario}', persona.scenario)
       .replace('{persona_description}', persona.description)
+      .replace('{expectativa_proximo_passo}', expectativa)
+      .replace('{observacao_deterministica}', observacaoDeterministica)
       .replace('{scenario_expectation}', getScenarioExpectation(persona.scenario))
       .replace('{transcript}', transcript);
   } else {
@@ -273,6 +331,8 @@ export async function evaluateConversation(
       .replace('{persona_name}', persona.name)
       .replace('{scenario}', persona.scenario)
       .replace('{persona_description}', persona.description)
+      .replace('{expectativa_proximo_passo}', expectativa)
+      .replace('{observacao_deterministica}', observacaoDeterministica)
       .replace('{transcript}', transcript);
   }
 

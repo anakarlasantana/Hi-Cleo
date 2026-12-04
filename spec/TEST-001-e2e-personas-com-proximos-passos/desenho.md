@@ -45,13 +45,52 @@ passo. Isso transforma "a resposta é boa?" em "a resposta move a conversa?".
 | `follow-up-estagnado` | CA-5 — lead NULL + tempo passando |
 | `dono-consulta-clientes` | CA-6 — listagem sem o dono nem a Cleo |
 
-## Estado: parcial (assumido)
+## Estado (05/12/2026) — correção de um diagnóstico errado meu
 
-✅ Regras determinísticas + 19 personas validadas
-⏳ **`judge.ts` não reescrito.** Tem 451 linhas de prompt; as 4 dimensões exigem validar o prompt
-numa rodada real do harness. Declarar pronto sem rodar seria mentira.
+A spec nasceu dizendo que "o judge avalia apenas a resposta, uma dimensão". Ao abrir
+o código isso **não era verdade**: `judge.ts` já tem 5 dimensões
+(`relevancia`, `tom_de_voz`, `factualidade`, `completude`, `naturalidade`) mais
+`corretude_funcional` em cenários técnicos, e `evaluateDeterministic` já existia.
 
-## Por que não rodar agora
+O que estava realmente quebrado era mais específico:
 
-O harness consome tokens de IA reais e precisa de ambiente estável. A camada determinística cobre o
-que dava para **garantir por código**; o resto é validação empírica, não implementação.
+| Achado | Consequência |
+| :--- | :--- |
+| `expectativaProximoPasso` existia no `personas.json` e era **descartado** no `loadPregeneratedPersonas` | o judge não tinha contra o que comparar "próximo passo" — dado morto |
+| `Persona` não declarava o campo | nem o TypeScript cobrava o repasse |
+| O judge não usava `quality-rules` | placeholder reprovava só se a IA percebesse |
+
+### Feito
+
+| # | Entrega |
+| :-- | :--- |
+| T-1 | 19 personas com `expectativaProximoPasso` (2 do caminho do dono) |
+| T-2 | `quality-rules.ts` (puro): `encontrarPlaceholders`, `temProximoPasso`, `avaliarResposta`, `validarPersona` |
+| T-3 | 18 testes em `quality-rules.test.ts`, incluindo leitura real do `personas.json` |
+| T-4 | `Persona.expectativaProximoPasso` + repasse no loader + injeção no prompt (ambos os prompts) |
+| T-4b | **Pré-filtro determinístico** em `evaluateConversation`: placeholder reprova **antes** de gastar token |
+
+### Decisão de desenho no pré-filtro
+
+Só **placeholder** reprova automaticamente. "Sem próximo passo" vai como
+**observação** para o judge, não como falha:
+
+> "acolho e o responsável te retorna" não tem marcador de próximo passo e é o
+> comportamento **correto** em `client_unknown_question`.
+
+Reprovar isso por regra criaria falso negativo em massa — o mesmo tipo de erro
+que `avaliarResposta` cometeria se fosse aplicado sem contexto.
+
+### Pendente (honesto)
+
+| # | Item | Por que não agora |
+| :-- | :--- | :--- |
+| T-5 | 3 cenários novos (`dono-onboarding`, `follow-up-estagnado`, `dono-consulta-clientes`) | exigem implementação em **4 arquivos** (`config.ts`, `autonomous-user.ts` em 3 switches, `conversational.ts`, `judge.ts`) **e setup de runtime** (semear leads, simular passagem de tempo). Escrever às cegas, sem rodar, produziria cenário que quebra na primeira execução — pior que não ter |
+| T-6 | Rodar o harness e registrar as 4 notas por persona | precisa Docker + provider de IA + backend; consome tokens reais |
+
+### Como validar o que foi feito
+
+```bash
+cd tests/e2e-quality && ../../backend/node_modules/.bin/tsc -p tsconfig.json --noEmit   # 0 erros
+cd backend && npx vitest run src/modules/quality                                            # 18 testes
+```

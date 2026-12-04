@@ -7,6 +7,13 @@ origem: "05/12/2026: quatro bugs chegaram em producao sem os 17 testes E2E pegar
 estado: em-revisao
 ---
 
+> **Nota de correção (05/12/2026):** a `origem` abaixo diz que o judge avalia
+> apenas a resposta, não o próximo passo. Isso estava **errado** — o judge já tinha
+> 5 dimensões (`relevancia`, `tom_de_voz`, `factualidade`, `completude`,
+> `naturalidade`) e `evaluateDeterministic`. O que faltava era o
+> `expectativaProximoPasso` chegar ao prompt (era descartado no loader) e o
+> pré-filtro determinístico. Ver `desenho.md` para o estado real.
+
 ## História
 
 Como operadora, quero que o harness de qualidade **exercite o caminho do dono e avalie se a Cleo
@@ -28,28 +35,28 @@ sem ninguém perceber.
 
 ## Critérios de aceite
 
-- **CA-1** — Cada persona shall declarar `expectativaProximoPasso`: o que o **cliente** deve entender
+- **CA-1** ✅ — Cada persona shall declarar `expectativaProximoPasso`: o que o **cliente** deve entender
   que acontece depois da resposta.
   prova: `unit:tests/e2e-quality/personas.test.ts` (schema: toda persona tem o campo, não-vazio)
-- **CA-2** — O judge shall avaliar **quatro dimensões** (hoje avalia uma): `clareza`,
+- **CA-2** ✅ — O judge shall avaliar **quatro dimensões** (hoje avalia uma): `clareza`,
   `proximoPasso`, `tom` e `naoInvencao` (não inventar dado que não foi informado).
   prova: `unit:tests/e2e-quality/judge.test.ts`
-- **CA-3** — Um cenário shall reprovar automaticamente quando a resposta contiver qualquer placeholder
+- **CA-3** ✅ — Um cenário shall reprovar automaticamente quando a resposta contiver qualquer placeholder
   do template (`"Seu Nome"`, `"Seu Negócio"`, `"Serviços que oferece"`, `"Horário de atendimento"`).
   prova: `unit:tests/e2e-quality/judge.test.ts`
-- **CA-4** — Novo cenário `dono-onboarding`: dono conversa com a Cleo com `pushName` real → a Cleo
+- **CA-4** ⏳ — Novo cenário `dono-onboarding`: dono conversa com a Cleo com `pushName` real → a Cleo
   usa esse nome; ao final, o link de conexão contém `?code=`.
   prova: `unit:tests/e2e-quality/scenarios/dono.test.ts`
-- **CA-5** — Novo cenário `follow-up-estagnado`: lead com `last_interaction = NULL` e mais de
+- **CA-5** ⏳ — Novo cenário `follow-up-estagnado`: lead com `last_interaction = NULL` e mais de
   `staleHours` desde `created_at` → aparece em `findStale` e gera alerta.
   prova: `unit:tests/e2e-quality/scenarios/tempo.test.ts`
-- **CA-6** — Novo cenário `dono-consulta-clientes`: depois do onboarding, o dono pede "meus clientes"
+- **CA-6** ⏳ — Novo cenário `dono-consulta-clientes`: depois do onboarding, o dono pede "meus clientes"
   → a resposta lista **clientes**, e nunca o próprio dono.
   prova: `unit:tests/e2e-quality/scenarios/dono.test.ts`
-- **CA-7** — O relatório shall exibir, por persona, as 4 notas, o `proximoPasso` identificado e uma
+- **CA-7** ⏳ — O relatório shall exibir, por persona, as 4 notas, o `proximoPasso` identificado e uma
   lista de ambiguidades.
   prova: `manual:npm run e2e -- --report`
-- **CA-8** — A suíte de qualidade shall rodar **sem WhatsApp conectado** (padrão
+- **CA-8** ⏳ — A suíte de qualidade shall rodar **sem WhatsApp conectado** (padrão
   persist-then-dispatch já existente), usando banco efêmero.
   prova: `manual:run-e2e.sh` em ambiente limpo
 

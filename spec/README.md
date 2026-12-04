@@ -81,7 +81,7 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 
 | Spec | O que resolve | Estado |
 | :--- | :--- | :--- |
-| [TEST-001](TEST-001-e2e-personas-com-proximos-passos/requisito.md) | 4 bugs passaram pelos 17 E2E: personas com `expectativaProximoPasso`, regras determinísticas e cenários do dono | **parcial** — regras + 19 personas validadas; `judge.ts` e cenários pendentes |
+| [TEST-001](TEST-001-e2e-personas-com-proximos-passos/requisito.md) | 4 bugs passaram pelos 17 E2E: `expectativaProximoPasso` chegando ao judge, pré-filtro determinístico e cenários do dono | **parcial** — premissa corrigida (o judge já tinha 5 dimensões); persona→prompt e pré-filtro feitos; 3 cenários pendentes |
 
 > **Regra adotada:** bug encontrado em teste entra em `docs/tecnico/bugs-producao.md` no mesmo momento,
 > e a correção gera uma spec `FIX-NNN` + teste. Ver `bugs-producao.md`.

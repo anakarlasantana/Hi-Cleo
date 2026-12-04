@@ -23,7 +23,13 @@ function loadPregeneratedPersonas(count: number): Persona[] | null {
   try {
     const filePath = resolve(__dirname, 'personas.json');
     const content = readFileSync(filePath, 'utf-8');
-    const personas = JSON.parse(content) as Array<{ name: string; scenario: string; description: string; phone?: string }>;
+    const personas = JSON.parse(content) as Array<{
+      name: string;
+      scenario: string;
+      description: string;
+      phone?: string;
+      expectativaProximoPasso?: string;
+    }>;
 
     // Pega a quantidade solicitada (ou todas se menos que count)
     return personas.slice(0, count).map((p, i) => ({
@@ -31,6 +37,9 @@ function loadPregeneratedPersonas(count: number): Persona[] | null {
       scenario: p.scenario as Scenario,
       description: p.description,
       phone: p.phone || `5548999${String(100 + i).padStart(3, '0')}${String(1000 + i).slice(1)}`,
+      // TEST-001: sem repassar isto, o judge não tem contra o que comparar o
+      // "próximo passo" e o campo virava dado morto no JSON.
+      expectativaProximoPasso: p.expectativaProximoPasso,
     }));
   } catch {
     // Arquivo não existe — vai gerar via IA
@@ -43,6 +52,14 @@ export interface Persona {
   phone: string;
   scenario: Scenario;
   description: string;
+  /**
+   * O que o CLIENTE/usuário deve entender como próximo passo (TEST-001 CA-1).
+   *
+   * Fica na persona, e não no cenário, porque duas personas do mesmo cenário
+   * podem esperar coisas diferentes. É injetado no prompt do judge — antes era
+   * declarado no `personas.json` e descartado no carregamento (dado morto).
+   */
+  expectativaProximoPasso?: string;
 }
 
 const PERSONA_GENERATOR_PROMPT = `Você é um gerador de personas para testes de um CRM por WhatsApp chamado "Hi Cleo".
