@@ -4,7 +4,7 @@ titulo: Numero da Cleo hardcoded e link de conexao sem codigo
 persona: cliente (dono do negocio)
 prioridade: ALTA
 origem: "04/12/2026, teste real de ativacao. (1) A tela /ativacao exibia '(48) 99999-9999' enquanto o botao do WhatsApp apontava para o numero certo: o texto vinha de uma constante hardcoded (const FORMATTED_PHONE_NUMBER) e o link do env NEXT_PUBLIC_SECRETARY_PHONE -- dois valores na mesma tela. O mesmo numero falso aparecia em info-badges, page-shell, trial-section e na pagina de Termos (documento legal). (2) A mensagem final do onboarding mandava para ${env.SITE_URL}/conectar SEM ?code=, entao ao clicar o usuario caia em 'Codigo de ativacao nao encontrado' e nunca chegava ao QR."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

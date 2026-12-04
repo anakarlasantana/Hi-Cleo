@@ -4,7 +4,7 @@ titulo: Variaveis de ambiente de producao
 persona: operadora
 prioridade: CRITICA
 origem: "02/12/2026 o .env da raiz esta em modo dev: NODE_ENV=develop, CORS_ORIGIN=http://localhost:3000,http://localhost:3001, WEBHOOK_URL=http://host.docker.internal:3001/webhooks/evolution. Redis sem senha (REDIS_PASSWORD vazio). O backend tem default hardcoded 'https://hicleo.com.br' em env.ts:88-89 e no trial cron (fallback), e NEXT_PUBLIC_* e inlinado no build — trocar dominio depois exige rebuild."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

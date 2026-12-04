@@ -4,7 +4,7 @@ titulo: Dominio, TLS e Cloudflare
 persona: operadora
 prioridade: CRITICA
 origem: "02/12/2026: hicleo.com.br esta registrado no Registro.br (NS a.auto.dns.br / b.auto.dns.br) mas nao tem registro A — nenhum dos hosts resolve. O Caddy 2.6.2 ja roda no host com Let's Encrypt (acme-v02) servindo o Affiliate em 147-15-55-124.sslip.io. O codigo do backend tem default hardcoded 'https://hicleo.com.br' em env.ts:88-89 e no trial cron."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

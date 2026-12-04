@@ -4,7 +4,7 @@ titulo: Infraestrutura base, Docker e rede
 persona: operadora
 prioridade: CRITICA
 origem: "02/12/2026 na VPS 147.15.55.124: systemctl is-active docker = inactive (Docker nao instalado). O docker-compose.prod.yml publica o servico `nginx` em 80:80 e 443:443, mas o Caddy do Affiliate ja ocupa as duas portas — o `up` falharia com 'address already in use'. Nenhuma porta do Hi Cleo pode ficar exposta ao mundo alem do Caddy."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

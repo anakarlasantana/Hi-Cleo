@@ -4,7 +4,7 @@ titulo: Nome do dono vem do WhatsApp e placeholders do template nao viram dado
 persona: cliente (dono do negocio)
 prioridade: ALTA
 origem: "04/12/2026, onboarding real. A Cleo respondeu 'Vi que seu nome e Seu Nome -- posso te chamar assim?'. O template de ativacao pede 'ATIVAR-XXXX | Seu Nome | Seu Negocio | Servicos que oferece | Horario de atendimento'; quando a pessoa manda o texto como esta, o parser aceita os rotulos como dado. Gravado em onboarding_states: {\"nome\":\"Seu Nome\",\"servicos\":\"Servicos que oferece\"}. O mesmo onboarding nunca usou o pushName (nome do perfil WhatsApp), embora o webhook ja o entregue e ele seja usado em todos os fluxos de cliente."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

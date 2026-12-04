@@ -4,7 +4,7 @@ titulo: QR Code nunca era gerado apos a ativacao
 persona: cliente (dono do negocio)
 prioridade: CRITICA
 origem: "04/12/2026, teste real de ponta a ponta. Depois de pagar (R$ 89,90 aprovado) e concluir o onboarding pelo WhatsApp, o usuario abria /conectar?code=... e a tela ficava em 'Gerando QR Code...' para sempre. Medido em producao: GET /api/activation/slots/ATIVAR-9S5G -> 404 'Codigo invalido' e GET /api/activation/qrcode/ATIVAR-9S5G -> 403 'Codigo sem vinculo de proprietario', para QUALQUER codigo (novo ou usado). Causa raiz: activation.repository.ts devolvia a linha crua do Drizzle com `as unknown as ActivationCode`, entao `user_id` chegava undefined -- Drizzle devolve camelCase (userId) e o port espera snake_case. O mesmo bug ja havia sido corrigido em toUser e nunca em ActivationCode. Havia ainda um segundo bloqueio: o endpoint rejeitava codigo `used`, mas o usuario ativa ANTES de conectar, entao o codigo sempre esta used nessa tela."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

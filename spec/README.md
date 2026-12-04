@@ -69,6 +69,13 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 | [FIX-015](FIX-015-template-sem-placeholder/requisito.md) | Template de ativação fazia gravar rótulo como dado | **corrigido** · template com colchetes |
 | [FIX-016](FIX-016-saudacao-com-identidade-da-cleo/requisito.md) | A Cleo não se apresentava — só "sou a assistente" | **corrigido** · "Sou a Cleo, a assistente de X" |
 | [FIX-017](FIX-017-guarda-de-loop-no-caminho-do-dono/requisito.md) | Guarda de loop faltava no caminho do dono — loop continuava | **corrigido** · 3 testes |
+| [FIX-018](FIX-018-inbound-do-dono-no-onboarding/requisito.md) | Inbound do dono não era persistido durante o onboarding (3 `return` antes da gravação) | **aberto** · bloqueia a FEAT-001 |
+
+### Capacidades operacionais
+
+| Spec | O que entrega | Estado |
+| :--- | :--- | :--- |
+| [FEAT-001](FEAT-001-pausa-do-servico/requisito.md) | Pausa do serviço com um comando: WhatsApp silenciado (mensagem salva), checkout em vitrine, webhook de pagamento ativo, sessão intacta | **backlog** — desenho e tarefas prontos; depende do FIX-018 |
 
 ### Suíte de qualidade assistida por IA
 
@@ -83,6 +90,10 @@ onboarding), não de planejamento. Cada uma tem `requisito` / `desenho` / `taref
 > DEPLOY-007 está em **backlog** — o túnel SSH do DEPLOY-005 resolve a conexão da Cleo hoje.
 > DEPLOY-008 resolve o **BUG-001**: cartão de teste contra credencial de produção dá
 > `bin_not_found` (ver `docs/tecnico/bugs-producao.md`).
+> ⚠️ **Bloqueio externo (DEPLOY-003):** `hicleo.com.br` e `www.hicleo.com.br` ainda **sem registro DNS**
+> no Registro.br. Enquanto isso o serviço roda em `https://hicleo.147-15-55-124.sslip.io`. Falta só
+> apontar `A @` e `A www` para `147.15.55.124` — o Caddy emite o certificado sozinho na propagação.
+> Ver `docs/tecnico/deploy-producao.md` §9.7.
 
 ## Arquitetura alvo (resumo)
 

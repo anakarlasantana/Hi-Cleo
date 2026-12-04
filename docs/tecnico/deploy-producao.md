@@ -768,6 +768,36 @@ docker image prune -a --filter "until=168h"  # mais de 7 dias
 docker system prune -a --volumes
 ```
 
+### 9.7 Pendência externa — DNS do domínio
+
+O serviço está acessível **apenas** por `https://hicleo.147-15-55-124.sslip.io` enquanto o domínio não
+apontar. Verificado em 05/12/2026:
+
+```
+hicleo.com.br        sem registro DNS
+www.hicleo.com.br    sem registro DNS
+```
+
+**O que falta (ação no Registro.br, painel de DNS):**
+
+| Tipo | Nome | Valor | TTL |
+| :--- | :--- | :--- | :--- |
+| `A` | `@` | `147.15.55.124` | 3600 |
+| `A` | `www` | `147.15.55.124` | 3600 |
+
+**Do lado do servidor não é preciso fazer nada.** O `Caddyfile` do host já tem o bloco
+`hicleo.com.br` e emite o certificado Let's Encrypt automaticamente assim que o DNS propagar.
+Conferir depois:
+
+```bash
+getent hosts hicleo.com.br        # deve devolver 147.15.55.124
+curl -sI https://hicleo.com.br    # 200 com certificado válido
+```
+
+> ⚠️ Enquanto o DNS não propaga, o webhook do Mercado Pago e os links de ativação usam o host
+> configurado em `SITE_URL`/`NEXT_PUBLIC_API_URL`. Trocar para `hicleo.com.br` **antes** da
+> propagação quebra checkout e ativação — a ordem é: DNS primeiro, variáveis depois.
+
 ---
 
 ## 10. Troubleshooting

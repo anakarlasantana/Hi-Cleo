@@ -4,7 +4,7 @@ titulo: Isolamento de memoria e limites de recurso
 persona: operadora
 prioridade: ALTA
 origem: "02/12/2026: o compose de producao limita app-db a 256M (gargalo de Postgres — shared_buffers inutil), o next build consome ~3,6 GB de pico e a VPS tem 2 vCPU compartilhados com o Chromium do Affiliate (2,13 GB). Medido: 11 Gi de RAM e 10 Gi disponiveis, sem swap. Sem teto explicito, o build pode ser morto pelo OOM killer."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

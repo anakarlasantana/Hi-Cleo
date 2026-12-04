@@ -4,7 +4,7 @@ titulo: Fallback de IA (Groq) com credencial invalida e invisivel ate falhar
 persona: operadora
 prioridade: MEDIA
 origem: "04/12/2026, durante o onboarding real. O log registrou 7 falhas em 30 min: {\"module\":\"ai-fallback\",\"provider\":\"Groq\",\"message\":\"401 Invalid API Key\",\"code\":\"invalid_api_key\"}. O fluxo nao quebrou porque o Gemini (primario) respondeu 200, mas o fallback estava morto e ninguem sabia: nenhum alerta, nenhum health check, nenhum aviso no boot. Se o Gemini falhasse, a Cleo ficaria muda sem sinal previo. Verificado direto: api.groq.com -> 401 com a chave do .env; generativelanguage.googleapis.com -> 200."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

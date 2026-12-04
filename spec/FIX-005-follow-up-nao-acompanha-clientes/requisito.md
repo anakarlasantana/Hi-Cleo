@@ -4,7 +4,7 @@ titulo: Follow-up nunca acompanha clientes
 persona: cliente (dono do negocio)
 prioridade: CRITICA
 origem: "05/12/2026, monitorando a conta santanaanakala@gmail.com em producao: follow_ups = 0 depois de 20 mensagens e 4 inbound. O unico registro em leads e a propria dona (phone 558591870847) com last_interaction NULL. Causa dupla em follow-up.repository.ts: (1) `lt(leads.lastInteraction, threshold)` descarta a linha porque em SQL NULL < timestamp avalia como NULL, nao TRUE -- todo lead sem interacao fica invisivel, que e o estado de um lead recem-criado; (2) `as unknown as Lead[]` entrega camelCase num port snake_case (mesma classe do FIX-001). Efeito: a proposta central do produto ('nao perca cliente por esquecimento') nao funciona."
-estado: em-revisao
+estado: corrigido
 ---
 
 ## História

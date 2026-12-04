@@ -383,3 +383,37 @@ Cleo respondia "tudo em dia" com conversa pendente.
 que corrigiu o follow-up e não esta query.
 
 **Status:** **CORRIGIDO** em 05/12/2026 — `or(isNull(...), lt(created_at))`. Ver `spec/FIX-011`.
+
+---
+
+## BUG-021 · Mensagem inbound do dono não é persistida durante o onboarding
+
+**Detectado:** 05/12/2026, no levantamento do FIX-017 e da FEAT-001.
+
+`handleSecretaryMessage` (message.processor.ts) só salva o inbound do dono **depois** do bloco
+de onboarding:
+
+```ts
+const onboardingComplete = await onboardingService.isComplete(user.id);
+if (!onboardingComplete) {
+  const response = await onboardingService.processMessage(user.id, messageText, pushName);
+  await respond(response, ownerLead.id);   // salva só a RESPOSTA (outbound)
+  return;                                  // ← sai antes do save abaixo
+}
+
+// Salvar mensagem inbound do dono          ← linha 383: só alcançada com onboarding completo
+await messageRepo.save(ownerLead.id, text, 'inbound');
+```
+
+### Impacto
+
+| Consequência | Efeito |
+| :--- | :--- |
+| Histórico do dono é **unilateral** durante o onboarding | o dono não vê o que escreveu; auditoria incompleta |
+| A guarda de **repetição** do FIX-017 não tem histórico inbound nessa fase | só `pareceAutoResposta` atua; repetição passa |
+| `recentOwnerHistory` (contexto da IA) fica sem as falas do dono | a Cleo responde sem lembrar do que foi dito por ela |
+
+`pareceAutoResposta` **é** suficiente para o loop observado (o texto é sempre a mesma saudação), então
+não houve regressão — mas a lacuna é real e bloqueia a FEAT-001, que exige "persistir antes de silenciar".
+
+**Status:** aberto — ver `spec/FIX-018`.
