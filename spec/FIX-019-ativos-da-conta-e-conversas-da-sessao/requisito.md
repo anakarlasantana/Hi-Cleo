@@ -6,7 +6,7 @@ prioridade: CRITICA
 entidade_principal: conta
 fonte_de_verdade: "users.owner_user_id ?? users.id"
 prova_negativa: "colaborador sem business proprio responde com os dados da CONTA; se a resolucao usar users.id da sessao, a resposta sai generica e o teste falha"
-estado: em-revisao
+estado: corrigido
 origem: "05/12/2026, ao modelar as personas de Equipe/Solo. O produto vende plano por NUMERO (Solo 1, Equipe 3, Empresa 8) e o dono e a ENTIDADE do negocio, nao uma sessao: os numeros sao dos atendentes e todos respondem com as mesmas regras. A doc se contradiz -- visao-geral.md:47 diz 'dono convida colaboradores para conectar mais WhatsApps' (negocio unico), enquanto regras-de-negocio.md:53 e :240 dizem 'business profile independente'. O codigo seguiu a segunda: message.processor.ts:850 faz getBusiness(user.id) do usuario DA SESSAO, e invites.service.ts:126 cria business proprio para o colaborador com name = businessType || NOME DA PESSOA e services undefined (o onboarding do colaborador tem 2 etapas: nome + horario). Mesma raiz em mais dois pontos: o catalogo de materiais vive no lead 'materials' do user.id (processor:394,1266) e slots/expiracao contam apenas sessoes do dono (plans.repository.countActiveUsers, cancellation.disconnectAllSessions). Como o dono nao e sessao em Equipe, a conta dele conta 0 e o limite de plano nunca e aplicado."
 ---
 
@@ -65,3 +65,32 @@ Implementado e provado por teste automatizado — **496 testes verdes**:
   avaliada sem IA. Ver `debitos-tecnicos.md` E4.
 - **Producao nao deployada.** O fix entra na proxima janela; hoje existe 1 conta
   (Solo, sem colaborador), entao o comportamento atual nao muda.
+
+## Fechamento (05/12/2026) — provado em conversa real
+
+Rodada local com **DeepSeek** (persona, judge e Cleo), backend real:
+
+```
+Cenario equipe-atendente   | score 1.00 | ✅ [CHECK] Atendente respondeu com o negocio da CONTA
+Cenario solo-negocio-do-dono | score 1.00 | ✅
+```
+
+Conversa real, no numero do ATENDENTE (conta Equipe):
+
+```
+Cliente: "quanto ta o corte e se voces atendem no sabado"
+Cleo:    "O corte ta R$ 45 e a escova R$ 60 -- e sim, atendemos aos sabados, das..."
+```
+
+R$ 45 e o preco da CONTA; a atendente nao tem perfil proprio. Antes do fix a
+mesma pergunta recebia resposta generica.
+
+### Duas metades do CA-1 (a segunda so apareceu no E2E)
+
+1. `getBusiness` resolvido pela conta — feito na primeira rodada.
+2. **`ownerName` do prompt tambem vinha da sessao.** A Cleo se apresentava como
+   "assistente de Jessica Alves" e a propria IA concluia que "salao e outro
+   numero". Corrigido: `donoDaConta` via `contaDe`, com query extra **so** para
+   colaborador (Solo nao paga).
+
+Sem rodar o cenario, a metade 2 nao apareceria.

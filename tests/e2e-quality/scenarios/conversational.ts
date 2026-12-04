@@ -297,8 +297,9 @@ async function runConversation(personaAi: AiClient, judgeAi: AiClient, persona: 
       // FIX-019 CA-1 / TEST-002 CA-8. O caso que o produto vende: conta Equipe
       // com o número de uma ATENDENTE. O negócio é uma coisa só (da conta); a
       // conversa é daquele número.
-      const ownerPhone = `55489990${persona.phone.slice(-5)}`;
-      const collabPhone = `55489991${persona.phone.slice(-5)}`;
+      // Prefixo 55859x: nao colide com 5548999<idx> das personas.
+      const ownerPhone = `55859000${persona.phone.slice(-5)}`;
+      const collabPhone = `55859111${persona.phone.slice(-5)}`;
       await cleanupPhone(ownerPhone);
       await cleanupPhone(collabPhone);
 
@@ -344,7 +345,8 @@ async function runConversation(personaAi: AiClient, judgeAi: AiClient, persona: 
     case 'solo-negocio-do-dono': {
       // O controle: em Solo o dono é a entidade E a única sessão
       // (`contaDe(user) === user.id`). Prova que o FIX-019 não regrediu.
-      const ownerPhone = `55489990${persona.phone.slice(-5)}`;
+      // Prefixo 55859x: mesmo motivo do cenario de equipe (colisao de telefone).
+      const ownerPhone = `55859000${persona.phone.slice(-5)}`;
       await cleanupPhone(ownerPhone);
 
       const NEGOCIO = 'Corte R$ 35 · Barba R$ 25 · ter a sáb 8h-18h';

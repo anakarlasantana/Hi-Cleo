@@ -855,8 +855,18 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   // FIX-019: o negócio é da CONTA, não da sessão. Num número de atendente,
   // `user.id` é o colaborador — que não tem perfil próprio — e a resposta saía
   // genérica mesmo com serviço e preço configurados pelo dono.
-  const business = await userRepo.getBusiness(contaDe(user));
+  const contaId = contaDe(user);
+  const business = await userRepo.getBusiness(contaId);
   if (!business) return; // Sem dados do negócio = onboarding não completo, não responde
+
+  // Nome que a Cleo usa para se apresentar ("sou a assistente de X").
+  //
+  // Tem de ser o DONO DA CONTA. Usando `user.name`, o cliente que falava no
+  // número da atendente ouvia "sou a assistente de Jéssica Alves" e a própria IA
+  // concluía que o salão era outro número (visto no E2E `equipe-atendente`).
+  // Só consulta quando conta e sessão são diferentes — Solo não paga query extra.
+  const donoDaConta = contaId === user.id ? user : ((await userRepo.findById(contaId)) ?? user);
+  const nomeDoDono = donoDaConta.name || 'o responsável';
 
   // === GUARD: Trial — verificar se expirou ou atingiu limite de respostas ===
   if (user.subscription_status === 'trial') {
@@ -943,7 +953,7 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
 
   // Gerar resposta contextual via IA usando dados do onboarding
   const businessContext: BusinessContext = {
-    ownerName: user.name || 'o responsável',
+    ownerName: nomeDoDono,
     businessDescription: business.services || business.name || '',
     targetAudience: business.target_audience || '',
     toneOfVoice: (business.tone_of_voice as any) || 'friendly_professional',
@@ -960,7 +970,7 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   } catch (error: any) {
     if (error?.message === 'AI_ALL_PROVIDERS_FAILED') {
       const fallbackCtx: FallbackContext = {
-        ownerName: user.name,
+        ownerName: nomeDoDono,
         toneOfVoice: business.tone_of_voice as any,
         isOutsideHours,
       };

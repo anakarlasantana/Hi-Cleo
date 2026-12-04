@@ -6,7 +6,7 @@ prioridade: ALTA
 entidade_principal: conta
 fonte_de_verdade: "users.owner_user_id ?? users.id"
 prova_negativa: "criar o colaborador com business proprio via createTestUser faz o teste passar mesmo com o FIX-019 ausente -- o teste precisa falhar nesse setup"
-estado: em-revisao
+estado: corrigido
 origem: "05/12/2026. Ao modelar o cenario de Equipe, a leitura errada da doc ('business profile independente') levaria a criar o colaborador com createTestUser(..., servicesInfo) -- e esse helper SEMPRE cria business proprio. Resultado: o colaborador teria o negocio certo e o teste passaria verde com o FIX-019 nao corrigido. O harness tambem nao permite criar colaborador real (createTestUser nao aceita owner_user_id), entao o cenario criaria um dono orfao e mediria a entidade errada. Faltava no harness: vocabulario de conta x sessao, gate na spec, e teste que proibe resolver ativo do negocio por sessao."
 ---
 
@@ -67,3 +67,29 @@ que a persona e' quem manda a mensagem — nao o dono.
 - **CA-8 / CA-9 (rodada verde dos cenarios)** — bloqueado por cota de IA: a Cleo
   respondeu pelo fallback (`Gemini 429`) e o gerador de persona local
   (`qwen3:1.7b`) entrou em repeticao. Rodar quando houver provider com cota.
+
+## Fechamento (05/12/2026)
+
+Os dois cenarios rodaram **verdes (1.00)** com DeepSeek como provider:
+`equipe-atendente` e `solo-negocio-do-dono`.
+
+### Bug de harness que so apareceu ao rodar
+
+Colisao de telefone nos fixtures. O padrao `55489990/55489991 + persona.phone.slice(-5)`
+produziu o **mesmo numero** do cliente no cenario de equipe:
+
+```
+persona #21 (Mariana) = 5548999 + 120 + 020 = 5548999120020
+fixture do atendente  = 55489991 + 20020      = 5548999120020   <- IGUAL
+```
+
+Com telefones iguais, `isOwnerMessage()` acha que quem escreveu e o dono e a
+mensagem cai no caminho do DONO — no relatorio isso apareceu como
+"Clientes novos de hoje: nenhum" no meio de um atendimento ao cliente.
+
+Corrigido com prefixo `55859x`, que nao colide com a faixa `5548999<idx>`
+usada pelas personas.
+
+**Licao registrada:** o guard de papel (CA-6) valida a entidade do USUARIO, mas
+nao a unicidade do telefone. Uma colisao de telefone faz o sistema escolher o
+caminho errado antes de qualquer assercao rodar.

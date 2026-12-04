@@ -3,7 +3,24 @@ import type { AiPort } from '../../../shared/ports/ai.port.js';
 import { env } from '../../../shared/config/env.js';
 import { stripThinkingTags } from '../../../shared/middleware/sanitize.js';
 
-export const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-v4-flash', 'deepseek-reasoner'];
+/**
+ * Modelos DeepSeek.
+ *
+ * `deepseek-flash` e `deepseek-v4-pro` são os nomes que a conta devolve em
+ * `GET /models`; os antigos (`deepseek-chat`, `deepseek-reasoner`) continuam
+ * aceitos como alias, mas `deepseek-v4-flash` **não existe** e só desperdiçava
+ * uma tentativa antes de cair no próximo.
+ *
+ * `DEEPSEEK_MODEL` (env) tem precedência — estava declarado no schema e nunca era
+ * lido, então trocar de modelo exigia editar código.
+ */
+export const DEEPSEEK_MODELS = ['deepseek-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'];
+
+export function modelosDeepSeek(): string[] {
+  const preferido = (env.DEEPSEEK_MODEL || '').trim();
+  const lista = preferido ? [preferido, ...DEEPSEEK_MODELS] : [...DEEPSEEK_MODELS];
+  return [...new Set(lista)];
+}
 
 export class DeepSeekAdapter implements AiPort {
   private apiKey: string;
@@ -11,7 +28,7 @@ export class DeepSeekAdapter implements AiPort {
   private models: string[];
   private activeIndex = 0;
 
-  constructor(models = DEEPSEEK_MODELS) {
+  constructor(models = modelosDeepSeek()) {
     this.apiKey = env.DEEPSEEK_API_KEY || '';
     this.models = models;
   }
@@ -30,7 +47,11 @@ export class DeepSeekAdapter implements AiPort {
           { role: 'user', content: prompts.slice(1).join('\n') },
         ],
         temperature: 0.3,
-        max_tokens: 500,
+        // Os modelos atuais são de RACIOCÍNIO: parte do orçamento vira
+        // `reasoning_content` e o `content` fica vazio se o limite for curto
+        // (verificado: max_tokens=10 → content "" e finish_reason "length").
+        // 500 era apertado para reposta de atendimento + raciocínio.
+        max_tokens: 1000,
       },
       {
         headers: {
