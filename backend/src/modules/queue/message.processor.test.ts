@@ -10,6 +10,9 @@ const { sendText, messageRepo, leadService, sessionRepo, userRepo, assistenteSer
     updateLastInteraction: vi.fn(),
     findByPhone: vi.fn(),
     searchByName: vi.fn(),
+    listNoReply: vi.fn().mockResolvedValue([]),
+    listByStatus: vi.fn().mockResolvedValue([]),
+    listToday: vi.fn().mockResolvedValue([]),
   },
   sessionRepo: { findByInstance: vi.fn(), findByUserId: vi.fn() },
   userRepo: { findById: vi.fn(), getBusiness: vi.fn(), findByPhone: vi.fn() },
@@ -50,6 +53,8 @@ vi.mock('../../shared/config/env.js', () => ({
     CHECKOUT_URL: 'https://hicleo.com.br/checkout',
     SITE_URL: 'https://hicleo.com.br',
     NODE_ENV: 'test',
+    // FIX-012: o número da Cleo não pode virar lead nem receber resposta.
+    SECRETARY_PHONE: '558597914065',
   },
 }));
 
@@ -231,4 +236,149 @@ describe('pushName chega ao onboarding do dono', () => {
     expect(chamadas.length).toBeGreaterThan(0);
     expect(chamadas[0][2]).toBe('Ana Karla');
   });
+
+/**
+ * FIX-017 — a guarda de loop faltava no caminho do DONO (05/12/2026).
+ *
+ * O FIX-014 colocou a guarda em `handleUserWhatsAppMessage` (caminho do cliente),
+ * mas a conversa dono ↔ Cleo acontece em `handleSecretaryMessage` — função
+ * separada. Resultado em produção: "Não entendi bem" 3× em 8 segundos, cada
+ * volta custando uma chamada de IA.
+ */
+describe('MessageProcessor — guarda de loop no caminho do dono (FIX-017)', () => {
+  let processor: ReturnType<typeof createMessageProcessor>;
+  let container: any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    container = buildContainer();
+    processor = createMessageProcessor(container, logger);
+
+    userRepo.findByPhone.mockResolvedValue({
+      id: 'user-123',
+      name: 'Ana Karla',
+      phone: '558591870847',
+      subscription_status: 'active',
+    });
+    leadService.findByPhone.mockResolvedValue({ id: 'lead-dono' });
+    messageRepo.save.mockResolvedValue(undefined);
+    messageRepo.getByLead.mockResolvedValue([]);
+    // onboarding concluído: garante que a mensagem iria para o fluxo de comando
+    container.onboardingService.isComplete.mockResolvedValue(true);
+    container.termsConsentService.requiresConsent.mockResolvedValue(false);
+  });
+
+  it('silencia auto-resposta na instância secretary sem chamar IA', async () => {
+    await processor({
+      phone: '558591870847',
+      instance: 'secretary',
+      text: 'Olá! 😊 Sou a assistente de Seu Nome. Já anotei seu contato e vamos te retornar em breve!',
+      isSecretaryInstance: true,
+      timestamp: Date.now(),
+      remoteJid: '558591870847@s.whatsapp.net',
+      messageKey: 'k1',
+    } as any);
+
+    expect(sendText).not.toHaveBeenCalled();
+    expect(assistenteService.recognize).not.toHaveBeenCalled();
+    expect(assistenteService.generateConversationalReply).not.toHaveBeenCalled();
+    expect(onboardingService.processMessage).not.toHaveBeenCalled();
+    // Nada persistido como resposta: o silêncio não gera histórico de saída.
+    expect(messageRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('silencia repetição na instância secretary', async () => {
+    const agora = Date.now();
+    messageRepo.getByLead.mockResolvedValue([
+      { direction: 'inbound', text: 'blá blá blá', timestamp: agora - 5_000 },
+      { direction: 'inbound', text: 'blá blá blá', timestamp: agora - 3_000 },
+      { direction: 'inbound', text: 'blá blá blá', timestamp: agora - 1_000 },
+    ]);
+
+    await processor({
+      phone: '558591870847',
+      instance: 'secretary',
+      text: 'blá blá blá',
+      isSecretaryInstance: true,
+      timestamp: agora,
+      remoteJid: '558591870847@s.whatsapp.net',
+      messageKey: 'k2',
+    } as any);
+
+    expect(sendText).not.toHaveBeenCalled();
+    expect(assistenteService.recognize).not.toHaveBeenCalled();
+  });
+
+  it('continua respondendo mensagem legítima do dono', async () => {
+    assistenteService.recognize.mockResolvedValue({ type: 'unknown', entities: {}, confidence: 0.2 });
+    assistenteService.generateConversationalReply.mockResolvedValue('Você tem 2 clientes sem resposta.');
+    container.onboardingService.isComplete.mockResolvedValue(true);
+
+    await processor({
+      phone: '558591870847',
+      instance: 'secretary',
+      text: 'quem tá sem resposta?',
+      isSecretaryInstance: true,
+      timestamp: Date.now(),
+      remoteJid: '558591870847@s.whatsapp.net',
+      messageKey: 'k3',
+    } as any);
+
+    // Fail-open: a guarda nunca pode impedir de atender quem é gente.
+    expect(sendText).toHaveBeenCalled();
+  });
+});
+
+/**
+ * FIX-012 — a própria Cleo era cadastrada como cliente (05/12/2026).
+ *
+ * Quando a Cleo avisa o dono, o WhatsApp entrega em todos os dispositivos e a
+ * instância conectada do dono enxerga o número da Cleo como remetente. Isso criou
+ * o lead "Cleo - Secretária virtual" (558597914065), que apareceria em `no_reply`
+ * como cliente esperando retorno — e a Cleo responderia a própria notificação.
+ */
+describe('MessageProcessor — a Cleo não é cliente (FIX-012)', () => {
+  let processor: ReturnType<typeof createMessageProcessor>;
+  let container: any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    container = buildContainer();
+    processor = createMessageProcessor(container, logger);
+
+    sessionRepo.findByInstance.mockResolvedValue({ user_id: 'user-123' });
+    userRepo.findById.mockResolvedValue({
+      id: 'user-123',
+      name: 'Ana Karla',
+      phone: '558591870847',
+      subscription_status: 'active',
+    });
+    messageRepo.save.mockResolvedValue(undefined);
+  });
+
+  it('não cria lead quando quem manda é o número da Cleo', async () => {
+    await processor(jobData({ phone: '558597914065' }));
+
+    expect(leadService.findOrCreate).not.toHaveBeenCalled();
+    expect(sendText).not.toHaveBeenCalled();
+  });
+
+  it('ignora variações de formatação do número da Cleo', async () => {
+    await processor(jobData({ phone: '+55 85 9791-4065' }));
+
+    expect(leadService.findOrCreate).not.toHaveBeenCalled();
+    expect(sendText).not.toHaveBeenCalled();
+  });
+
+  it('ainda processa cliente comum', async () => {
+    leadService.findOrCreate.mockResolvedValue({ id: 'lead-cliente', created_at: new Date() });
+    messageRepo.getByLead.mockResolvedValue([]);
+    container.ruleEngine.evaluate.mockResolvedValue('Olá! Como posso ajudar?');
+
+    await processor(jobData({ phone: '558588241562' }));
+
+    expect(leadService.findOrCreate).toHaveBeenCalled();
+  });
+});
+
 });

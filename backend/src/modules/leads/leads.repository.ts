@@ -1,4 +1,4 @@
-import { eq, and, gte, lt, ne, ilike, sql, isNull } from 'drizzle-orm';
+import { eq, and, or, gte, lt, ne, ilike, sql, isNull } from 'drizzle-orm';
 import { db } from '../../shared/config/database.js';
 import { leads, messages } from '../../shared/schema.js';
 import type { LeadRepository } from './leads.port.js';
@@ -75,16 +75,26 @@ export class DrizzleLeadRepository implements LeadRepository {
   async listNoReply(userId: string, hoursThreshold = 48): Promise<Lead[]> {
     const threshold = new Date(Date.now() - hoursThreshold * 60 * 60 * 1000);
 
-    // Equivalent of get_leads_sem_resposta RPC:
-    // Leads where last_interaction < threshold, not closed/lost,
-    // and where the last message direction is 'outgoing' (no reply from lead)
+    // "Sem resposta" = a conversa esfriou: o cliente não fala há mais de
+    // `hoursThreshold` horas. `last_interaction` só é atualizado em inbound
+    // (`message.processor`), então ele é o relógio da conversa — é o que permite
+    // inferir "assunto acabou" sem olhar a direção da última mensagem.
+    //
+    // `last_interaction IS NULL` precisa de tratamento próprio (FIX-011):
+    // em SQL `NULL < timestamp` é NULL, não TRUE, então o lead ficava invisível
+    // para sempre. Provado em produção em 05/12/2026 — o lead 558591870847 tinha
+    // `last_interaction` NULL e nunca aparecia na lista. Para esses, o relógio
+    // passa a ser `created_at`.
     const data = await db
       .select()
       .from(leads)
       .where(
         and(
           eq(leads.userId, userId),
-          lt(leads.lastInteraction, threshold),
+          or(
+            lt(leads.lastInteraction, threshold),
+            and(isNull(leads.lastInteraction), lt(leads.createdAt, threshold)),
+          ),
           ne(leads.status, 'closed'),
           ne(leads.status, 'lost'),
         ),

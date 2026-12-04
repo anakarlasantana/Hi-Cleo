@@ -6,7 +6,7 @@ import { db } from '../../shared/config/database.js';
 import { trialAttempts, businesses } from '../../shared/schema.js';
 import { CURRENT_TERMS_VERSION } from '../terms/constants.js';
 import { env } from '../../shared/config/env.js';
-import { deveSilenciarContato } from './loop-guard.js';
+import { deveSilenciarContato, pareceAutoResposta } from './loop-guard.js';
 import { transcribeAudio } from '../ai/nodes/transcribe-audio.js';
 import { interpretConfirmation } from '../ai/nodes/interpret-confirmation.js';
 import { generateClientReply, type BusinessContext } from '../ai/nodes/generate-client-reply.js';
@@ -196,6 +196,26 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
     await safeSend(messaging, { instance: env.MONITOR_INSTANCE, to: phone, text: replyText }, container.logger);
   };
 
+  // === Guarda contra loop entre dois agentes (FIX-017) ===
+  //
+  // A guarda do FIX-014 ficou só no caminho do cliente (`handleUserWhatsAppMessage`),
+  // então a conversa dono ↔ Cleo continuava em loop: o WhatsApp Business do dono
+  // respondia à Cleo, a Cleo respondia de volta e cada volta custava uma chamada
+  // de IA. Visto em produção em 05/12/2026 — "Não entendi bem" 3x em 8 segundos.
+  //
+  // Uma única resolução do dono aqui serve para a guarda e para o fluxo abaixo.
+  const donoPorTelefone = await userRepo.findByPhone(phone);
+  if (
+    await avaliarGuardaDeLoop(container, {
+      text,
+      origem: 'secretary',
+      userId: donoPorTelefone?.id,
+      phone,
+    })
+  ) {
+    return;
+  }
+
   // === Detecção de resposta de prospecção pós-trial ===
   const trialAttempt = await trialRepo.findByPhone(phone);
   if (trialAttempt && trialAttempt.prospection_status === 'contacted') {
@@ -256,7 +276,9 @@ async function handleSecretaryMessage(container: any, phone: string, text: strin
     return;
   }
 
-  const user = await userRepo.findByPhone(phone);
+  // Reusa a resolução feita pela guarda de loop (FIX-017) — sem query duplicada.
+  // O bloco de ativação acima retorna antes daqui, então não há dado defasado.
+  const user = donoPorTelefone;
   if (!user) {
     await respond('Não encontrei seu cadastro. Se você já pagou, envie seu código de ativação (formato: ATIVAR-XXXX).');
     return;
@@ -461,21 +483,91 @@ async function notifyOwner(container: any, user: any, text: string): Promise<voi
 }
 
 /**
- * Remove o próprio dono das listas de clientes.
+ * Remove dono e Cleo das listas de clientes.
  *
  * `handleSecretaryMessage` cria um lead de auditoria com o telefone do dono para
  * persistir as respostas da Cleo (padrão persist-then-dispatch). Sem este filtro
  * esse lead entra em `list_leads` / `leads_today` / `no_reply` / `hot_leads` e a
  * Cleo anuncia o dono como cliente novo dele mesmo — visto no E2E
  * (`owner_command`: "Clientes novos de hoje: 1. Fernanda Costa (o próprio número)").
+ *
+ * O número da Cleo (`SECRETARY_PHONE`) tinha o mesmo problema (FIX-012): visto em
+ * produção em 05/12/2026, o lead `558597914065` ("Cleo - Secretária virtual")
+ * foi criado na conta da cliente e apareceria como cliente sem resposta. Motivo:
+ * quando a Cleo avisa o dono, o WhatsApp entrega a mensagem em todos os
+ * dispositivos — e a instância conectada do dono enxerga o número da Cleo como
+ * remetente, criando um "cliente" que é a própria plataforma.
  */
-function withoutOwnerLead<T extends { phone?: string | null }>(
+function semContatosDaPlataforma<T extends { phone?: string | null }>(
   leads: T[],
   user: { phone?: string | null },
 ): T[] {
-  const ownerPhone = normalizePhone(user.phone);
-  if (!ownerPhone) return leads;
-  return leads.filter((lead) => normalizePhone(lead.phone) !== ownerPhone);
+  const ignorar = new Set(
+    [normalizePhone(user.phone), normalizePhone(env.SECRETARY_PHONE)].filter((p) => p !== ''),
+  );
+  if (ignorar.size === 0) return leads;
+  return leads.filter((lead) => !ignorar.has(normalizePhone(lead.phone)));
+}
+
+/**
+ * Avalia a guarda de loop para um remetente — **fonte única de verdade**.
+ *
+ * Usada pelos dois caminhos que respondem: o do cliente (instância `user-<id>`)
+ * e o do dono (instância `secretary`). Antes do FIX-017 a guarda existia só no
+ * caminho do cliente, então a conversa dono ↔ Cleo continuava em loop: o
+ * WhatsApp Business do dono respondia à Cleo, a Cleo respondia de volta, e a
+ * cada volta havia uma chamada de IA.
+ *
+ * `pareceAutoResposta` não precisa de histórico (economiza a query quando a
+ * mensagem já é um robô); a repetição precisa, e vem do lead do remetente.
+ *
+ * Fail-open: falha aqui nunca pode impedir de atender um cliente real.
+ */
+async function avaliarGuardaDeLoop(
+  container: any,
+  opcoes: {
+    text: string;
+    origem: 'cliente' | 'secretary';
+    /** Lead já resolvido (caminho do cliente). */
+    leadId?: string;
+    /** Dono do negócio (caminho do dono), para resolver o lead pelo telefone. */
+    userId?: string;
+    phone?: string;
+  },
+): Promise<boolean> {
+  try {
+    if (pareceAutoResposta(String(opcoes.text || ''))) {
+      container.logger.warn(
+        { module: 'processor', origem: opcoes.origem, motivo: 'auto-resposta' },
+        'contato silenciado: conversa em loop (auto-resposta) — nenhuma resposta enviada',
+      );
+      return true;
+    }
+
+    let leadId = opcoes.leadId;
+    if (!leadId && opcoes.userId && opcoes.phone) {
+      const lead = await container.leadService.findByPhone(opcoes.userId, opcoes.phone);
+      leadId = lead?.id;
+    }
+    if (!leadId) return false;
+
+    const historico = await container.messageRepo.getByLead(leadId, 6);
+    const recebidas = (historico || [])
+      .filter((m: any) => m.direction === 'inbound')
+      .map((m: any) => ({ texto: String(m.text || ''), timestamp: new Date(m.timestamp).getTime() }));
+
+    const veredito = deveSilenciarContato(String(opcoes.text || ''), recebidas, Date.now());
+    if (!veredito.silenciar) return false;
+
+    container.logger.warn(
+      { module: 'processor', origem: opcoes.origem, leadId, motivo: veredito.motivo },
+      'contato silenciado: conversa em loop (auto-resposta ou repeticao) — nenhuma resposta enviada',
+    );
+    return true;
+  } catch (error: any) {
+    container.logger.warn({ err: error?.message }, 'falha ao avaliar loop — seguindo com a resposta');
+    return false;
+  }
 }
 
 /**
@@ -557,6 +649,21 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
   const user = await userRepo.findById(session.user_id);
   if (!user) return;
 
+  // === GUARD: a própria Cleo não é cliente (FIX-012) ===
+  // Quando a Cleo avisa o dono ("cliente novo..."), o WhatsApp entrega em todos
+  // os dispositivos e a instância conectada do dono enxerga o número da Cleo
+  // como remetente. Sem este desvio nasce um lead "Cleo - Secretária virtual" na
+  // conta do dono, que apareceria em `no_reply` como cliente esperando retorno
+  // (visto em produção: lead 558597914065). Pior: a Cleo responderia a própria
+  // notificação, alimentando um loop entre as duas instâncias.
+  if (normalizePhone(phone) === normalizePhone(env.SECRETARY_PHONE)) {
+    container.logger.warn(
+      { module: 'processor', instance, motivo: 'remetente-e-a-cleo' },
+      'mensagem ignorada: remetente é o próprio número da Cleo (não é cliente)',
+    );
+    return;
+  }
+
   // === GUARD: mensagem do próprio dono ===
   // O dono usa o mesmo WhatsApp que conectou. Sem este desvio, a mensagem dele
   // virava um "lead" e a Cleo respondia como atendimento ao cliente.
@@ -603,32 +710,10 @@ async function handleUserWhatsAppMessage(container: any, instance: string, phone
 
   await leadService.updateLastInteraction(lead.id);
 
-  // Guarda contra loop entre dois agentes (FIX-014).
-  //
-  // Em 05/12/2026 a Cleo respondeu "Nao entendi bem" 3x em 8 segundos porque o
-  // numero do proprio dono tinha saudacao automatica: cada resposta da Cleo
-  // disparava a saudacao de volta. Sem esta guarda, qualquer dono com saudacao
-  // do WhatsApp Business ativa queima token de IA em loop e inunda o numero.
-  //
-  // Antes de gerar QUALQUER resposta (local ou IA) -- a chamada de IA e o custo
-  // real do loop.
-  try {
-    const historicoRecente = await messageRepo.getByLead(lead.id, 6);
-    const recebidas = (historicoRecente || [])
-      .filter((m: any) => m.direction === 'inbound')
-      .map((m: any) => ({ texto: String(m.text || ''), timestamp: new Date(m.timestamp).getTime() }));
-
-    const veredito = deveSilenciarContato(String(text || ''), recebidas, Date.now());
-    if (veredito.silenciar) {
-      container.logger.warn(
-        { module: 'processor', leadId: lead.id, motivo: veredito.motivo },
-        'contato silenciado: conversa em loop (auto-resposta ou repeticao) — nenhuma resposta enviada',
-      );
-      return;
-    }
-  } catch (error: any) {
-    // Fail-open: falha no antifraude nunca pode impedir de atender um cliente.
-    container.logger.warn({ err: error?.message }, 'falha ao avaliar loop — seguindo com a resposta');
+  // Guarda contra loop entre dois agentes (FIX-014), antes de gerar QUALQUER
+  // resposta (local ou IA) — a chamada de IA é o custo real do loop.
+  if (await avaliarGuardaDeLoop(container, { text, origem: 'cliente', leadId: lead.id })) {
+    return;
   }
 
   // Se o cliente mandou áudio, transcrever antes de gerar resposta
@@ -896,7 +981,7 @@ async function executeSingleIntent(
     case 'list_leads': {
       // O dono tem um lead de auditoria (para persistir as mensagens dele) —
       // ele NÃO é cliente de si mesmo e não pode aparecer nas listas.
-      const leads = withoutOwnerLead(await leadService.listByStatus(user.id, 'new'), user);
+      const leads = semContatosDaPlataforma(await leadService.listByStatus(user.id, 'new'), user);
       if (leads.length === 0) return 'Você não tem clientes novos no momento. 📭';
       const list = leads.slice(0, 10).map((l: any, i: number) => `${i + 1}. *${l.name}* (${l.phone})`).join('\n');
       return `📋 Seus clientes:\n\n${list}`;
@@ -913,7 +998,7 @@ async function executeSingleIntent(
       const sections: string[] = [];
 
       if (asksToday) {
-        const today = withoutOwnerLead(await leadService.listToday(user.id), user);
+        const today = semContatosDaPlataforma(await leadService.listToday(user.id), user);
         sections.push(
           today.length === 0
             ? '📭 *Clientes novos de hoje:* nenhum por enquanto.'
@@ -923,7 +1008,7 @@ ${today.map((l: any, i: number) => `${i + 1}. *${l.name}*`).join('\n')}`,
         );
       }
       if (asksNoReply) {
-        const pending = withoutOwnerLead(await leadService.listNoReply(user.id), user);
+        const pending = semContatosDaPlataforma(await leadService.listNoReply(user.id), user);
         sections.push(
           pending.length === 0
             ? '✅ *Sem resposta:* ninguém esperando retorno, tá em dia!'
@@ -938,7 +1023,7 @@ ${pending.slice(0, 10).map((l: any, i: number) => `${i + 1}. *${l.name}* (${l.ph
       return sections.join('\n\n———\n\n');
     }
     case 'hot_leads': {
-      const leads = withoutOwnerLead(await leadService.listByStatus(user.id, 'hot'), user);
+      const leads = semContatosDaPlataforma(await leadService.listByStatus(user.id, 'hot'), user);
       if (leads.length === 0) return 'Nenhum cliente quente no momento.';
       const list = leads.slice(0, 10).map((l: any, i: number) => `${i + 1}. 🔥 *${l.name}*`).join('\n');
       return `🔥 Clientes quentes:\n\n${list}`;
@@ -1111,7 +1196,7 @@ ${pending.slice(0, 10).map((l: any, i: number) => `${i + 1}. *${l.name}* (${l.ph
         // Não repetir a MESMA pergunta em loop: mostra os contatos recentes para
         // o dono escolher (o E2E flagrou a mesma frase 3× seguidas).
         // Nunca listar o próprio dono nem o “lead” interno de materiais
-        const recentes = withoutOwnerLead(await leadService.listByStatus(user.id, 'new'), user)
+        const recentes = semContatosDaPlataforma(await leadService.listByStatus(user.id, 'new'), user)
           .filter((lead: any) => lead.phone !== 'materials' && lead.name !== 'Materiais');
         const opcoes = recentes.slice(0, 5).map((lead: any) => `• ${lead.name}`).join('\n');
 
