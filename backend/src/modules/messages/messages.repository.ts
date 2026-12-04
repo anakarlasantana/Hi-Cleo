@@ -12,7 +12,7 @@ export class DrizzleMessageRepository implements MessageRepository {
       .returning();
 
     if (!data) throw new Error('Erro ao salvar mensagem');
-    return data as unknown as Message;
+    return this.toMessage(data);
   }
 
   async saveWithMedia(options: SaveMessageOptions): Promise<Message> {
@@ -32,7 +32,7 @@ export class DrizzleMessageRepository implements MessageRepository {
       .returning();
 
     if (!data) throw new Error('Erro ao salvar mensagem com mídia');
-    return data as unknown as Message;
+    return this.toMessage(data);
   }
 
   async getByLead(leadId: string, limit = 20): Promise<Message[]> {
@@ -43,7 +43,7 @@ export class DrizzleMessageRepository implements MessageRepository {
       .orderBy(desc(messages.timestamp))
       .limit(limit);
 
-    return data as unknown as Message[];
+    return data.map((row) => this.toMessage(row));
   }
 
   async getLastMessage(leadId: string): Promise<Message | null> {
@@ -54,7 +54,7 @@ export class DrizzleMessageRepository implements MessageRepository {
       .orderBy(desc(messages.timestamp))
       .limit(1);
 
-    return (data as unknown as Message) || null;
+    return data ? this.toMessage(data) : null;
   }
 
   async getMediaMessages(leadId: string, mediaType?: MediaType): Promise<Message[]> {
@@ -84,5 +84,25 @@ export class DrizzleMessageRepository implements MessageRepository {
       media_file_name: row.mediaFileName ?? null,
       media_key: row.mediaKey ?? null,
     }));
+  }
+
+  /**
+   * Drizzle devolve camelCase; o port usa snake_case. Sem este mapa,
+   * `media_type`, `media_mime_type`, `media_file_name`, `media_key` e `lead_id`
+   * chegavam undefined -- e `media_type` e o que o material flow usa para
+   * separar foto/PDF/audio. Mesma classe do FIX-001.
+   */
+  private toMessage(row: typeof messages.$inferSelect): Message {
+    return {
+      id: row.id,
+      lead_id: row.leadId!,
+      text: row.text,
+      direction: row.direction as Message['direction'],
+      timestamp: (row.timestamp ?? new Date()).toISOString(),
+      media_type: (row.mediaType ?? null) as Message['media_type'],
+      media_mime_type: row.mediaMimeType ?? null,
+      media_file_name: row.mediaFileName ?? null,
+      media_key: row.mediaKey ?? null,
+    };
   }
 }
